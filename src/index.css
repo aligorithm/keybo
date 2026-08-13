@@ -1,0 +1,71 @@
+:root {
+  --brand: #1D9E75;
+  --ink: #2C2C2A;
+  --slate: #5F5E5A;
+  --cloud: #F1EFE8;
+  --white: #FFFFFF;
+  --success: #639922;
+  --error: #E24B4A;
+  --streak: #EF9F27;
+  --space: #378ADD;
+  --robot: #D85A30;
+  --locked: #B4B2A9;
+  --radius-card: 12px;
+  --radius-button: 8px;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: var(--ink);
+  background: var(--cloud);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1 { font-weight: 600; }
+
+.btn {
+  display: inline-block; padding: 10px 18px; border-radius: var(--radius-button);
+  background: var(--brand); color: var(--white); text-decoration: none;
+  font-weight: 600; border: none; cursor: pointer;
+}
+.home { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 12px; }
+
+/* Practice screen */
+.practice { max-width: 880px; margin: 0 auto; padding: 24px; }
+.hud { display: flex; gap: 24px; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 20px; }
+.hud-stat { background: var(--white); padding: 6px 12px; border-radius: var(--radius-button); }
+.prompt {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 28px; letter-spacing: 1px; line-height: 1.6; min-height: 2em; margin: 24px 0;
+  white-space: pre-wrap;
+}
+.char { color: var(--slate); }
+.char-done { color: var(--ink); }
+.char-current { color: var(--ink); border-bottom: 3px solid var(--brand); }
+
+/* Keyboard */
+.keyboard { display: flex; flex-direction: column; gap: 8px; align-items: center; margin-top: 24px; }
+.keyboard-row { display: flex; gap: 8px; }
+.key {
+  width: 44px; height: 44px; border-radius: var(--radius-button);
+  display: grid; place-content: center; font-weight: 600; color: var(--white);
+  border: 2px solid transparent; background: var(--slate);
+  transition: transform .08s ease, background .12s ease;
+}
+.key-space { width: 220px; }
+.key-active { transform: scale(1.12); border-color: var(--ink); box-shadow: 0 0 0 3px var(--cloud); }
+.key-correct { background: var(--success) !important; }
+.key-error { background: var(--error) !important; }
+.finger-L-pinky, .finger-R-pinky { background: var(--space); }
+.finger-L-ring, .finger-R-ring { background: var(--brand); }
+.finger-L-middle, .finger-R-middle { background: var(--streak); }
+.finger-L-index, .finger-R-index { background: var(--robot); }
+.finger-thumbs { background: var(--success); }
+
+.done { font-weight: 600; color: var(--brand); font-variant-numeric: tabular-nums; }
+
+/* Reduced motion */
+.reduced-motion * { transition: none !important; animation: none !important; }
+.reduced-motion .key-active { transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

@@ -16,6 +16,8 @@
 - **TDD:** For every unit of logic, write the failing test first, watch it fail, implement minimally, watch it pass, then commit.
 - **Frequent commits:** One commit per task (or per meaningful step), using Conventional Commits (`feat:`, `test:`, `chore:`).
 - **English only.** React Router for navigation.
+- **Package manager: pnpm** (not npm). Use **latest-stable** dependency versions — do not pin to legacy ranges; add deps with `pnpm add`. (The version pins and `pnpm` commands in earlier brief text are superseded by this.)
+- **Balance quality attributes:** when security, accessibility, reliability, accuracy, and maintainability compete, balance them — don't maximize one at the expense of the others. The typing engine's correctness and reliability are paramount; a11y and security stay first-class.
 - **Security (project policy):** After implementation, run `snyk_code_scan` on the new first-party code in `src/`; fix any findings and rescan until clean.
 
 **Phase 1 input model (locked):** *Force-correct.* A wrong key increments the attempt count and flashes the error color but does NOT advance the cursor — the learner must press the correct key. No backspace in Phase 1.
@@ -72,7 +74,7 @@ keybo/
 - Create: `src/main.tsx`, `src/index.css`, `src/test-setup.ts`, `src/vite-env.d.ts`, `src/theme/tokens.ts`, `src/app/App.tsx`
 - Copy: `pre-project/keybo-logo.svg` → `public/keybo-logo.svg`
 
-This task sets up everything needed so that `npm run dev` boots and `npm test` runs. Later tasks add logic on top.
+This task sets up everything needed so that `pnpm run dev` boots and `pnpm test` runs. Later tasks add logic on top.
 
 - [ ] **Step 1: Create `package.json`**
 
@@ -348,17 +350,17 @@ Run: `mkdir -p public && cp pre-project/keybo-logo.svg public/keybo-logo.svg`
 
 - [ ] **Step 13: Install dependencies**
 
-Run: `npm install`
+Run: `pnpm install`
 Expected: installs without error; `node_modules/` created.
 
 - [ ] **Step 14: Verify the test runner works (zero tests)**
 
-Run: `npm test`
+Run: `pnpm test`
 Expected: vitest runs and reports "No test files found" (exit 0) — confirms the harness is wired.
 
 - [ ] **Step 15: Verify the dev server boots**
 
-Run: `npm run dev` then open the printed localhost URL.
+Run: `pnpm run dev` then open the printed localhost URL.
 Expected: the Keybo home screen renders with the logo and a "Start practice" button; clicking it routes to the "practice coming soon" placeholder. Stop the server (`Ctrl+C`).
 
 - [ ] **Step 16: Initialize git and commit**
@@ -413,7 +415,7 @@ describe('computeAccuracy', () => {
 
 - [ ] **Step 2: Run the test to verify it fails**
 
-Run: `npm test -- src/engine/scoring.test.ts`
+Run: `pnpm test -- src/engine/scoring.test.ts`
 Expected: FAIL — "Failed to resolve import './scoring'".
 
 - [ ] **Step 3: Write the implementation**
@@ -439,7 +441,7 @@ export function computeAccuracy(correctAttempts: number, totalAttempts: number):
 
 - [ ] **Step 4: Run the test to verify it passes**
 
-Run: `npm test -- src/engine/scoring.test.ts`
+Run: `pnpm test -- src/engine/scoring.test.ts`
 Expected: PASS (5 tests).
 
 - [ ] **Step 5: Commit**
@@ -501,7 +503,7 @@ describe('per-key stats', () => {
 
 - [ ] **Step 2: Run the test to verify it fails**
 
-Run: `npm test -- src/engine/stats.test.ts`
+Run: `pnpm test -- src/engine/stats.test.ts`
 Expected: FAIL — cannot resolve `./stats`.
 
 - [ ] **Step 3: Write the implementation**
@@ -548,7 +550,7 @@ export function weakestKeys(stats: KeyStatsMap, n: number): string[] {
 
 - [ ] **Step 4: Run the test to verify it passes**
 
-Run: `npm test -- src/engine/stats.test.ts`
+Run: `pnpm test -- src/engine/stats.test.ts`
 Expected: PASS (4 tests).
 
 - [ ] **Step 5: Commit**
@@ -693,7 +695,7 @@ describe('TypingSession', () => {
 
 - [ ] **Step 3: Run the test to verify it fails**
 
-Run: `npm test -- src/engine/TypingSession.test.ts`
+Run: `pnpm test -- src/engine/TypingSession.test.ts`
 Expected: FAIL — cannot resolve `./TypingSession`.
 
 - [ ] **Step 4: Write the implementation**
@@ -816,7 +818,7 @@ export class TypingSession {
 
 - [ ] **Step 5: Run the test to verify it passes**
 
-Run: `npm test -- src/engine/TypingSession.test.ts`
+Run: `pnpm test -- src/engine/TypingSession.test.ts`
 Expected: PASS (8 tests).
 
 - [ ] **Step 6: Confirm the engine has no React/DOM imports (purity gate)**
@@ -873,7 +875,7 @@ describe('useTypingSession', () => {
 
 - [ ] **Step 2: Run the test to verify it fails**
 
-Run: `npm test -- src/react/useTypingSession.test.tsx`
+Run: `pnpm test -- src/react/useTypingSession.test.tsx`
 Expected: FAIL — cannot resolve `./useTypingSession`.
 
 - [ ] **Step 3: Write the implementation**
@@ -898,7 +900,7 @@ export function useTypingSession(config: SessionConfig): {
 
 - [ ] **Step 4: Run the test to verify it passes**
 
-Run: `npm test -- src/react/useTypingSession.test.tsx`
+Run: `pnpm test -- src/react/useTypingSession.test.tsx`
 Expected: PASS (2 tests).
 
 - [ ] **Step 5: Commit**
@@ -968,7 +970,7 @@ describe('useKeystrokeCapture', () => {
 
 - [ ] **Step 2: Run the test to verify it fails**
 
-Run: `npm test -- src/react/useKeystrokeCapture.test.tsx`
+Run: `pnpm test -- src/react/useKeystrokeCapture.test.tsx`
 Expected: FAIL — cannot resolve `./useKeystrokeCapture`.
 
 - [ ] **Step 3: Write the implementation**
@@ -1004,7 +1006,7 @@ export function useKeystrokeCapture(onChar: (char: string) => void, active: bool
 
 - [ ] **Step 4: Run the test to verify it passes**
 
-Run: `npm test -- src/react/useKeystrokeCapture.test.tsx`
+Run: `pnpm test -- src/react/useKeystrokeCapture.test.tsx`
 Expected: PASS (5 tests).
 
 - [ ] **Step 5: Commit**
@@ -1106,7 +1108,7 @@ describe('Keyboard', () => {
 
 - [ ] **Step 3: Run the test to verify it fails**
 
-Run: `npm test -- src/components/Keyboard.test.tsx`
+Run: `pnpm test -- src/components/Keyboard.test.tsx`
 Expected: FAIL — cannot resolve `./Keyboard`.
 
 - [ ] **Step 4: Write the implementation**
@@ -1152,7 +1154,7 @@ export function Keyboard({ activeChar, lastKey }: KeyboardProps) {
 
 - [ ] **Step 5: Run the test to verify it passes**
 
-Run: `npm test -- src/components/Keyboard.test.tsx`
+Run: `pnpm test -- src/components/Keyboard.test.tsx`
 Expected: PASS (4 tests).
 
 - [ ] **Step 6: Commit**
@@ -1215,7 +1217,7 @@ describe('PracticeScreen', () => {
 
 - [ ] **Step 2: Run the test to verify it fails**
 
-Run: `npm test -- src/app/PracticeScreen.test.tsx`
+Run: `pnpm test -- src/app/PracticeScreen.test.tsx`
 Expected: FAIL — cannot resolve `./PracticeScreen`.
 
 - [ ] **Step 3: Write the implementation**
@@ -1296,7 +1298,7 @@ export function App() {
 
 - [ ] **Step 5: Run the test to verify it passes**
 
-Run: `npm test -- src/app/PracticeScreen.test.tsx`
+Run: `pnpm test -- src/app/PracticeScreen.test.tsx`
 Expected: PASS (2 tests).
 
 - [ ] **Step 6: Commit**
@@ -1352,7 +1354,7 @@ describe('useSettings', () => {
 
 - [ ] **Step 2: Run the test to verify it fails**
 
-Run: `npm test -- src/a11y/useSettings.test.tsx`
+Run: `pnpm test -- src/a11y/useSettings.test.tsx`
 Expected: FAIL — cannot resolve `./useSettings`.
 
 - [ ] **Step 3: Write the implementation**
@@ -1403,7 +1405,7 @@ export function useSettings() {
 
 - [ ] **Step 4: Run the test to verify it passes**
 
-Run: `npm test -- src/a11y/useSettings.test.tsx`
+Run: `pnpm test -- src/a11y/useSettings.test.tsx`
 Expected: PASS (2 tests).
 
 - [ ] **Step 5: Mount the setting in `src/app/App.tsx` and add a toggle on Home**
@@ -1452,7 +1454,7 @@ Add a small style for the toggle to `src/index.css` (append):
 
 - [ ] **Step 6: Run the full suite**
 
-Run: `npm test`
+Run: `pnpm test`
 Expected: ALL tests PASS (engine scoring 5, stats 4, TypingSession 8, useTypingSession 2, useKeystrokeCapture 5, Keyboard 4, PracticeScreen 2, useSettings 2).
 
 - [ ] **Step 7: Commit**
@@ -1470,12 +1472,12 @@ git commit -m "feat(a11y): add reduced-motion setting (localStorage + root class
 
 - [ ] **Step 1: Build the production bundle (type-check + build)**
 
-Run: `npm run build`
+Run: `pnpm run build`
 Expected: completes with no TypeScript errors and emits `dist/`.
 
 - [ ] **Step 2: Manual end-to-end check**
 
-Run: `npm run preview` (or `npm run dev`) and open the URL.
+Run: `pnpm run preview` (or `pnpm run dev`) and open the URL.
 Expected, clicking through:
 1. Home shows the Keybo logo and "Start practice" button.
 2. `/practice` shows the prompt with the first character underlined, the keyboard with the `t` key highlighted (active), and a `0 WPM / 100%` HUD.
@@ -1485,7 +1487,7 @@ Expected, clicking through:
 
 - [ ] **Step 3: Security scan (project policy — CLAUDE.md)**
 
-Run the Snyk code scan on the new first-party code. Via the Snyk MCP tool: `snyk_code_scan` with `path` = `/home/aligorithm/projekt/keybo/src`. Fix any reported issues in the source, then re-run until clean. Re-run `npm test` and `npm run build` after any fix.
+Run the Snyk code scan on the new first-party code. Via the Snyk MCP tool: `snyk_code_scan` with `path` = `/home/aligorithm/projekt/keybo/src`. Fix any reported issues in the source, then re-run until clean. Re-run `pnpm test` and `pnpm run build` after any fix.
 
 - [ ] **Step 4: Commit any security fixes**
 
@@ -1515,7 +1517,7 @@ git commit -m "fix: address snyk code-scan findings (if any)"
 ## Verification
 
 Phase 1 is done when:
-- `npm test` is green across the whole suite (the engine tests are the primary correctness gate).
-- `npm run build` succeeds with no type errors.
+- `pnpm test` is green across the whole suite (the engine tests are the primary correctness gate).
+- `pnpm run build` succeeds with no type errors.
 - The manual end-to-end checklist (Task 10 Step 2) passes in the browser.
 - `snyk_code_scan` on `src/` is clean.

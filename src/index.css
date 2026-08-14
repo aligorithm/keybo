@@ -105,3 +105,6 @@ button.lesson-btn:hover { border-color: var(--brand); }
 .game-hud { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
 .game-hud-title { font-weight: 600; }
 .game-hud-points { margin-left: auto; color: var(--streak); font-variant-numeric: tabular-nums; font-weight: 600; }
+
+/* Finger drills game */
+.finger-drill-target { text-align: center; font-size: 48px; letter-spacing: 2px; }

@@ -1,0 +1,18 @@
+// src/games/registry.ts
+import type { GameMeta } from './types';
+
+export const GAME_META: GameMeta[] = [
+  { id: 'finger-drills', name: 'Finger drills', theme: 'tutorial', accent: 'var(--brand)', unlocksAfterLesson: null },
+  { id: 'word-rain', name: 'Word rain', theme: 'playful', accent: 'var(--streak)', unlocksAfterLesson: 'home' },
+  { id: 'speed-race', name: 'Speed race', theme: 'racing', accent: 'var(--robot)', unlocksAfterLesson: 'top' },
+];
+
+export function getGameMeta(id: string): GameMeta | undefined {
+  return GAME_META.find((g) => g.id === id);
+}
+
+export function isGameUnlocked(id: string, completedLessonIds: string[]): boolean {
+  const meta = getGameMeta(id);
+  if (!meta) return false;
+  return meta.unlocksAfterLesson === null || completedLessonIds.includes(meta.unlocksAfterLesson);
+}

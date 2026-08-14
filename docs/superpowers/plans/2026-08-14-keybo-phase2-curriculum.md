@@ -1111,8 +1111,7 @@ git commit -m "feat(app): add lessons list with completion-based gating"
 ```tsx
 // src/app/OnboardingScreen.test.tsx
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, act } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ProgressProvider } from './progress-context';
 import { OnboardingScreen } from './OnboardingScreen';
@@ -1128,20 +1127,18 @@ function renderOnboarding() {
 describe('OnboardingScreen', () => {
   beforeEach(() => localStorage.clear());
 
-  it('starts at the welcome step and advances through the intro', async () => {
-    const user = userEvent.setup();
+  it('starts at the welcome step and advances through the intro', () => {
     renderOnboarding();
     expect(screen.getByText(/Welcome to Keybo/i)).toBeInTheDocument();
-    await act(async () => { await user.click(screen.getByRole('button', { name: /Next/i })); });
+    fireEvent.click(screen.getByRole('button', { name: /Next/i }));
     expect(screen.getByText(/Home row/i)).toBeInTheDocument();
-    await act(async () => { await user.click(screen.getByRole('button', { name: /Next/i })); });
+    fireEvent.click(screen.getByRole('button', { name: /Next/i }));
     expect(screen.getByText(/Baseline test/i)).toBeInTheDocument();
   });
 
-  it('marks onboarded and navigates to lessons on Skip', async () => {
-    const user = userEvent.setup();
+  it('marks onboarded on Skip', () => {
     renderOnboarding();
-    await act(async () => { await user.click(screen.getByRole('button', { name: /Skip/i })); });
+    fireEvent.click(screen.getByRole('button', { name: /Skip/i }));
     expect(JSON.parse(localStorage.getItem('keybo:progress') ?? '{}').onboarded).toBe(true);
   });
 });

@@ -71,3 +71,14 @@ h1 { font-weight: 600; }
 }
 
 .toggle { display: inline-flex; align-items: center; gap: 6px; color: var(--slate); font-size: 13px; }
+
+.finger-hint {
+  display: inline-block; margin: 8px 0; padding: 4px 10px;
+  border-radius: var(--radius-button); background: var(--white); color: var(--brand);
+  font-weight: 600; font-size: 14px;
+}
+.muted { color: var(--slate); }
+.btn-link {
+  background: none; border: none; color: var(--brand); cursor: pointer;
+  text-decoration: underline; font-size: 14px; padding: 4px;
+}

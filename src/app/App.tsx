@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
+import { PracticeScreen } from './PracticeScreen';
 
 function Home() {
   return (
@@ -15,7 +16,7 @@ export function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/practice" element={<div>practice coming soon</div>} />
+        <Route path="/practice" element={<PracticeScreen />} />
       </Routes>
     </BrowserRouter>
   );

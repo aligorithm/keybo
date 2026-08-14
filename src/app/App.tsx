@@ -5,6 +5,7 @@ import { OnboardingScreen } from './OnboardingScreen';
 import { LessonsScreen } from './LessonsScreen';
 import { LessonScreen } from './LessonScreen';
 import { PracticeScreen } from './PracticeScreen';
+import { GamesScreen } from './GamesScreen';
 
 function Root() {
   const { progress } = useProgress();
@@ -27,6 +28,7 @@ export function App() {
           <Route path="/lessons" element={<LessonsScreen />} />
           <Route path="/lesson/:id" element={<LessonRoute />} />
           <Route path="/practice" element={<PracticeScreen />} />
+          <Route path="/games" element={<GamesScreen />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </ProgressProvider>

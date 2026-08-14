@@ -41,6 +41,7 @@ export function LessonsScreen() {
         })}
       </ul>
       <p><Link className="btn-link" to="/practice">Free play</Link></p>
+      <p><Link className="btn-link" to="/games">Games</Link></p>
       <label className="toggle">
         <input type="checkbox" checked={settings.reducedMotion} onChange={toggleReducedMotion} />
         Reduced motion

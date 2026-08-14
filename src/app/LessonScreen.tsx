@@ -11,7 +11,7 @@ export function LessonScreen() {
   const { id = '' } = useParams();
   const lesson = getLesson(id);
   const navigate = useNavigate();
-  const { progress, finishLesson, addKeyStats } = useProgress();
+  const { finishLesson, addKeyStats } = useProgress();
 
   const [drillIndex, setDrillIndex] = useState(0);
   const [done, setDone] = useState(false);
@@ -19,16 +19,17 @@ export function LessonScreen() {
   if (!lesson) return <Navigate to="/lessons" replace />;
 
   const isLast = drillIndex >= lesson.drills.length - 1;
+  const lessonId = lesson.id;
 
-  function handleComplete(snapshot: SessionSnapshot) {
+  const handleComplete = (snapshot: SessionSnapshot) => {
     addKeyStats(snapshot.keyStats);
     if (!isLast) {
       setDrillIndex((i) => i + 1);
     } else {
-      finishLesson(lesson.id);
+      finishLesson(lessonId);
       setDone(true);
     }
-  }
+  };
 
   return (
     <main className="practice">

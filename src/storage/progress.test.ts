@@ -41,4 +41,23 @@ describe('progress storage', () => {
     const p = setBaseline(emptyProgress(), { wpm: 25, accuracy: 0.9 });
     expect(p.baseline).toEqual({ wpm: 25, accuracy: 0.9 });
   });
+
+  it('falls back to empty when completedLessonIds is parseable but null', () => {
+    localStorage.setItem('keybo:progress', JSON.stringify({ completedLessonIds: null }));
+    expect(loadProgress()).toEqual(emptyProgress());
+  });
+
+  it('keeps a valid partial payload (missing fields take defaults)', () => {
+    localStorage.setItem('keybo:progress', JSON.stringify({ onboarded: true }));
+    const p = loadProgress();
+    expect(p.onboarded).toBe(true);
+    expect(p.completedLessonIds).toEqual([]);
+    expect(p.keyStats).toEqual({});
+    expect(p.baseline).toBeNull();
+  });
+
+  it('falls back to empty when baseline has wrong-typed fields', () => {
+    localStorage.setItem('keybo:progress', JSON.stringify({ baseline: { wpm: 'fast' } }));
+    expect(loadProgress()).toEqual(emptyProgress());
+  });
 });

@@ -15,10 +15,33 @@ export function emptyProgress(): Progress {
   return { onboarded: false, completedLessonIds: [], keyStats: {}, baseline: null };
 }
 
+// Present fields must be sane; absent fields are fine — they fall back to the
+// empty defaults when the parsed object is merged over emptyProgress().
+function isProgressLike(v: unknown): v is Progress {
+  if (typeof v !== 'object' || v === null) return false;
+  const p = v as Record<string, unknown>;
+  const onboardedOk = p.onboarded === undefined || typeof p.onboarded === 'boolean';
+  const lessonsOk = p.completedLessonIds === undefined
+    || (Array.isArray(p.completedLessonIds)
+      && p.completedLessonIds.every((x) => typeof x === 'string'));
+  const statsOk = p.keyStats === undefined
+    || (typeof p.keyStats === 'object' && p.keyStats !== null);
+  const baselineOk = p.baseline === undefined || p.baseline === null
+    || (typeof p.baseline === 'object' && p.baseline !== null
+      && typeof (p.baseline as { wpm?: unknown }).wpm === 'number'
+      && typeof (p.baseline as { accuracy?: unknown }).accuracy === 'number');
+  return onboardedOk && lessonsOk && statsOk && baselineOk;
+}
+
 export function loadProgress(): Progress {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return { ...emptyProgress(), ...JSON.parse(raw) };
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      // A parseable-but-wrong shape (e.g. {"completedLessonIds": null}) would
+      // crash consumers later and persist in storage — fall back to empty.
+      if (isProgressLike(parsed)) return { ...emptyProgress(), ...parsed };
+    }
   } catch {
     /* corrupt storage — fall back to empty */
   }

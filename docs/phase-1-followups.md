@@ -53,3 +53,11 @@ are exactly the correctness gate the plan asked for.
   test exercises the remount path end-to-end) but not unit-pinned.
 - Typing-tutor drills authored as fixed data (`curriculum/lessons.ts`); consider richer
   drill sets / difficulty variation when playtesting (roadmap Phase 7).
+
+## Phase 2 deviations (sanctioned inline changes from the plan)
+
+- **Task 9 — heading-role query fix:** the plan's snippet used
+  `getByText(/Home row/i)` etc., which matched twice (page `<h1>` heading and the
+  lessons list item). Shipped as `getByRole('heading', { level: 1, name: ... })`.
+- **Task 7 — tsc strict fix:** the lesson lookup needed a narrowed type; extracted a
+  `const lesson = ...` arrow to satisfy `tsc` strict mode. Behavior-neutral.

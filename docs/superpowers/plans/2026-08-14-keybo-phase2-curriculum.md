@@ -1129,11 +1129,11 @@ describe('OnboardingScreen', () => {
 
   it('starts at the welcome step and advances through the intro', () => {
     renderOnboarding();
-    expect(screen.getByText(/Welcome to Keybo/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Welcome to Keybo/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Next/i }));
-    expect(screen.getByText(/Home row/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Home row/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Next/i }));
-    expect(screen.getByText(/Baseline test/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Baseline test/i })).toBeInTheDocument();
   });
 
   it('marks onboarded on Skip', () => {

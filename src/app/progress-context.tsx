@@ -1,0 +1,41 @@
+// src/app/progress-context.tsx
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import type { KeyStatsMap } from '../engine/stats';
+import {
+  loadProgress, saveProgress, markOnboarded, completeLesson, recordKeyStats, setBaseline,
+  type Progress,
+} from '../storage/progress';
+
+interface ProgressContextValue {
+  progress: Progress;
+  onboard: () => void;
+  finishLesson: (id: string) => void;
+  addKeyStats: (stats: KeyStatsMap) => void;
+  saveBaseline: (baseline: { wpm: number; accuracy: number }) => void;
+}
+
+const ProgressContext = createContext<ProgressContextValue | null>(null);
+
+export function ProgressProvider({ children }: { children: ReactNode }) {
+  const [progress, setProgress] = useState<Progress>(loadProgress);
+
+  useEffect(() => {
+    saveProgress(progress);
+  }, [progress]);
+
+  const value: ProgressContextValue = {
+    progress,
+    onboard: () => setProgress((p) => markOnboarded(p)),
+    finishLesson: (id) => setProgress((p) => completeLesson(p, id)),
+    addKeyStats: (stats) => setProgress((p) => recordKeyStats(p, stats)),
+    saveBaseline: (baseline) => setProgress((p) => setBaseline(p, baseline)),
+  };
+
+  return <ProgressContext.Provider value={value}>{children}</ProgressContext.Provider>;
+}
+
+export function useProgress(): ProgressContextValue {
+  const ctx = useContext(ProgressContext);
+  if (!ctx) throw new Error('useProgress must be used within a ProgressProvider');
+  return ctx;
+}

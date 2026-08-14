@@ -82,3 +82,7 @@ h1 { font-weight: 600; }
   background: none; border: none; color: var(--brand); cursor: pointer;
   text-decoration: underline; font-size: 14px; padding: 4px;
 }
+
+.lesson-header h1 { margin-bottom: 0; }
+.lesson-header .muted { margin-top: 4px; }
+.summary { margin: 16px 0; }

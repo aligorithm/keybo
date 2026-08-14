@@ -97,3 +97,6 @@ h1 { font-weight: 600; }
 button.lesson-btn:hover { border-color: var(--brand); }
 .lesson-item.locked .lesson-btn { background: var(--cloud); color: var(--locked); cursor: not-allowed; }
 .lesson-status { font-size: 13px; font-weight: 500; }
+
+.onboarding { text-align: center; }
+.keyboard-preview { display: flex; justify-content: center; margin: 16px 0; opacity: 0.95; }

@@ -7,12 +7,13 @@ export interface Progress {
   completedLessonIds: string[];
   keyStats: KeyStatsMap;
   baseline: { wpm: number; accuracy: number } | null;
+  points: number;
 }
 
 const STORAGE_KEY = 'keybo:progress';
 
 export function emptyProgress(): Progress {
-  return { onboarded: false, completedLessonIds: [], keyStats: {}, baseline: null };
+  return { onboarded: false, completedLessonIds: [], keyStats: {}, baseline: null, points: 0 };
 }
 
 // Present fields must be sane; absent fields are fine — they fall back to the
@@ -30,7 +31,8 @@ function isProgressLike(v: unknown): v is Progress {
     || (typeof p.baseline === 'object' && p.baseline !== null
       && typeof (p.baseline as { wpm?: unknown }).wpm === 'number'
       && typeof (p.baseline as { accuracy?: unknown }).accuracy === 'number');
-  return onboardedOk && lessonsOk && statsOk && baselineOk;
+  const pointsOk = p.points === undefined || typeof p.points === 'number';
+  return onboardedOk && lessonsOk && statsOk && baselineOk && pointsOk;
 }
 
 export function loadProgress(): Progress {
@@ -73,4 +75,9 @@ export function recordKeyStats(p: Progress, stats: KeyStatsMap): Progress {
 
 export function setBaseline(p: Progress, baseline: { wpm: number; accuracy: number }): Progress {
   return { ...p, baseline };
+}
+
+export function addPoints(p: Progress, n: number): Progress {
+  if (!Number.isFinite(n) || n <= 0) return p;
+  return { ...p, points: p.points + Math.round(n) };
 }

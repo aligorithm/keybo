@@ -28,4 +28,12 @@ describe('useProgress', () => {
     const stored = JSON.parse(localStorage.getItem('keybo:progress') ?? '{}');
     expect(stored.baseline).toEqual({ wpm: 25, accuracy: 0.9 });
   });
+
+  it('addPoints persists points', () => {
+    const { result } = renderHook(() => useProgress(), { wrapper: ProgressProvider });
+    act(() => result.current.addPoints(75));
+    expect(result.current.progress.points).toBe(75);
+    act(() => result.current.addPoints(25));
+    expect(result.current.progress.points).toBe(100);
+  });
 });

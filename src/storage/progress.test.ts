@@ -10,7 +10,7 @@ describe('progress storage', () => {
 
   it('emptyProgress has the default shape', () => {
     expect(emptyProgress()).toEqual({
-      onboarded: false, completedLessonIds: [], keyStats: {}, baseline: null,
+      onboarded: false, completedLessonIds: [], keyStats: {}, baseline: null, points: 0,
     });
   });
 
@@ -59,5 +59,30 @@ describe('progress storage', () => {
   it('falls back to empty when baseline has wrong-typed fields', () => {
     localStorage.setItem('keybo:progress', JSON.stringify({ baseline: { wpm: 'fast' } }));
     expect(loadProgress()).toEqual(emptyProgress());
+  });
+
+  it('falls back to empty when points has the wrong type', () => {
+    localStorage.setItem('keybo:progress', JSON.stringify({ points: 'lots' }));
+    expect(loadProgress().points).toBe(0);
+  });
+
+  it('emptyProgress includes points: 0', () => {
+    expect(emptyProgress().points).toBe(0);
+  });
+});
+
+import { addPoints } from './progress';
+
+describe('addPoints', () => {
+  it('accumulates points', () => {
+    let p = emptyProgress();
+    p = addPoints(p, 25);
+    p = addPoints(p, 100);
+    expect(p.points).toBe(125);
+  });
+  it('rejects non-positive amounts without changing state', () => {
+    const p = addPoints(emptyProgress(), 10);
+    expect(addPoints(p, 0)).toBe(p);
+    expect(addPoints(p, -5)).toBe(p);
   });
 });

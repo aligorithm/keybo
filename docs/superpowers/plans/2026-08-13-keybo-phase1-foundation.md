@@ -1141,7 +1141,7 @@ export function Keyboard({ activeChar, lastKey }: KeyboardProps) {
             }
             return (
               <div className={classes.join(' ')} key={label} data-key={label}>
-                {label === ' ' ? 'space' : k.label.toUpperCase()}
+                {label === ' ' ? 'SPACE' : k.label.toUpperCase()}
               </div>
             );
           })}
@@ -1370,8 +1370,11 @@ export interface A11ySettings {
 const STORAGE_KEY = 'keybo:settings';
 
 function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined'
-    && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
 }
 
 function load(): A11ySettings {

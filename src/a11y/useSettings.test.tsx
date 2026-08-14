@@ -23,4 +23,13 @@ describe('useSettings', () => {
     const stored = JSON.parse(localStorage.getItem('keybo:settings') ?? '{}');
     expect(stored.reducedMotion).toBe(true);
   });
+
+  it('defaults muted off and toggles + persists it', () => {
+    const { result } = renderHook(() => useSettings());
+    expect(result.current.settings.muted).toBe(false);
+    act(() => result.current.toggleMuted());
+    expect(result.current.settings.muted).toBe(true);
+    const stored = JSON.parse(localStorage.getItem('keybo:settings') ?? '{}');
+    expect(stored.muted).toBe(true);
+  });
 });

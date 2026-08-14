@@ -35,3 +35,14 @@ export function weakestKeys(stats: KeyStatsMap, n: number): string[] {
     .sort((a, b) => keyAccuracy(stats, a) - keyAccuracy(stats, b))
     .slice(0, n);
 }
+
+/** Sum two per-key stat maps into a new map (inputs unchanged). */
+export function mergeKeyStats(a: KeyStatsMap, b: KeyStatsMap): KeyStatsMap {
+  const out: KeyStatsMap = { ...a };
+  for (const key of Object.keys(b)) {
+    const av = out[key] ?? { attempts: 0, correct: 0 };
+    const bv = b[key];
+    out[key] = { attempts: av.attempts + bv.attempts, correct: av.correct + bv.correct };
+  }
+  return out;
+}

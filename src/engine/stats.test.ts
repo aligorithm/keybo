@@ -32,3 +32,29 @@ describe('per-key stats', () => {
     expect(s2['a']).toBeDefined();
   });
 });
+
+import { mergeKeyStats } from './stats';
+
+describe('mergeKeyStats', () => {
+  it('sums attempts and correct per key across two maps', () => {
+    const a = { a: { attempts: 2, correct: 1 }, s: { attempts: 1, correct: 1 } };
+    const b = { a: { attempts: 3, correct: 3 }, d: { attempts: 1, correct: 0 } };
+    expect(mergeKeyStats(a, b)).toEqual({
+      a: { attempts: 5, correct: 4 },
+      s: { attempts: 1, correct: 1 },
+      d: { attempts: 1, correct: 0 },
+    });
+  });
+  it('returns a new map and does not mutate inputs', () => {
+    const a = { a: { attempts: 1, correct: 1 } };
+    const b = { a: { attempts: 1, correct: 0 } };
+    const merged = mergeKeyStats(a, b);
+    expect(merged).not.toBe(a);
+    expect(a.a).toEqual({ attempts: 1, correct: 1 }); // unchanged
+  });
+  it('handles empty maps', () => {
+    expect(mergeKeyStats({}, { a: { attempts: 1, correct: 1 } })).toEqual({
+      a: { attempts: 1, correct: 1 },
+    });
+  });
+});

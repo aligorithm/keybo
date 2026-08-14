@@ -38,3 +38,18 @@ The snapshot-aliasing + single-consumer patterns are fine for Phase 1 but will w
 (`disposed` flag, frozen snapshots, full `config` dep) the moment a second game config drives a
 `TypingSession`. Raise the bar then. Keep the per-task TDD discipline — the 17 engine unit tests
 are exactly the correctness gate the plan asked for.
+
+---
+
+# Phase 2 follow-ups (from Phase 2 execution)
+
+- **Keyboard layout covers letters + space only** — number/punctuation lessons work (engine
+  scores them, per-key stats record) but get no on-screen-key highlight or finger hint.
+  Extend `KEYBOARD_ROWS` with a number row (and common punctuation) when warranted.
+- **Progress context value is unmemoized** (`progress-context.tsx`) — consumers re-render on
+  any provider render. Fine at current scale; wrap in `useMemo` if a perf pass is needed.
+- **TypingExercise `onComplete`-once tested on the happy path only** — reset-on-non-complete
+  and remount-via-`key` reset are verified by inspection (and LessonScreen's integration
+  test exercises the remount path end-to-end) but not unit-pinned.
+- Typing-tutor drills authored as fixed data (`curriculum/lessons.ts`); consider richer
+  drill sets / difficulty variation when playtesting (roadmap Phase 7).

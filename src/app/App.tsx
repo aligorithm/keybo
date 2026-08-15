@@ -6,6 +6,10 @@ import { LessonsScreen } from './LessonsScreen';
 import { LessonScreen } from './LessonScreen';
 import { PracticeScreen } from './PracticeScreen';
 import { GamesScreen } from './GamesScreen';
+import { getGameMeta, isGameUnlocked } from '../games/registry';
+import { FingerDrillsGame } from '../games/finger-drills/FingerDrillsGame';
+import { WordRainGame } from '../games/word-rain/WordRainGame';
+import { SpeedRaceGame } from '../games/speed-race/SpeedRaceGame';
 
 function Root() {
   const { progress } = useProgress();
@@ -19,6 +23,21 @@ function LessonRoute() {
   return <LessonScreen key={id} />;
 }
 
+// Same key-remount pattern as LessonRoute; additionally guards on unlock
+// status so a locked or unknown id bounces back to the games hub.
+function GameRoute() {
+  const { id = '' } = useParams();
+  const { progress } = useProgress();
+  const meta = getGameMeta(id);
+  if (!meta || !isGameUnlocked(id, progress.completedLessonIds)) {
+    return <Navigate to="/games" replace />;
+  }
+  const Component = meta.id === 'finger-drills' ? FingerDrillsGame
+    : meta.id === 'word-rain' ? WordRainGame
+    : SpeedRaceGame;
+  return <Component key={id} />;
+}
+
 export function App() {
   return (
     <BrowserRouter>
@@ -29,6 +48,7 @@ export function App() {
           <Route path="/lesson/:id" element={<LessonRoute />} />
           <Route path="/practice" element={<PracticeScreen />} />
           <Route path="/games" element={<GamesScreen />} />
+          <Route path="/game/:id" element={<GameRoute />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </ProgressProvider>

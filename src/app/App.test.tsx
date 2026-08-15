@@ -1,6 +1,6 @@
 // src/app/App.test.tsx
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, cleanup } from '@testing-library/react';
 import { App } from './App';
 
 describe('App routing', () => {
@@ -21,5 +21,18 @@ describe('App routing', () => {
     );
     render(<App />);
     expect(screen.getByText('Lessons')).toBeInTheDocument();
+  });
+
+  it('routes /game/:id and blocks locked games', () => {
+    // finger-drills is always unlocked
+    window.history.replaceState({}, '', '/game/finger-drills');
+    render(<App />);
+    expect(screen.getByText(/Finger drills/i)).toBeInTheDocument();
+
+    // word-rain locked with empty progress → bounced to /games
+    cleanup();
+    window.history.replaceState({}, '', '/game/word-rain');
+    render(<App />);
+    expect(screen.getByText('Games')).toBeInTheDocument();
   });
 });

@@ -20,7 +20,9 @@ export function randomTargets(pool: string[] = LETTERS, n: number = ROUND_LENGTH
 }
 
 export function FingerDrillsGame({ targets = undefined }: { targets?: string[] }) {
-  const prompts = targets ?? randomTargets();
+  // Roll the round ONCE (lazy init) — re-rolling in the render body would swap
+  // the live prompt (and reset the in-flight session) on any parent re-render.
+  const [prompts] = useState(() => targets ?? randomTargets());
   const navigate = useNavigate();
   const { addPoints } = useProgress();
 

@@ -108,3 +108,9 @@ button.lesson-btn:hover { border-color: var(--brand); }
 
 /* Finger drills game */
 .finger-drill-target { text-align: center; font-size: 48px; letter-spacing: 2px; }
+
+/* Word rain game */
+.rain-area { position: relative; height: 220px; border: 2px dashed var(--locked); border-radius: var(--radius-card); overflow: hidden; margin: 16px 0; background: var(--white); }
+.rain-word { position: absolute; left: 50%; transform: translateX(-50%); font-family: ui-monospace, Menlo, monospace; font-size: 24px; letter-spacing: 1px; color: var(--ink); }
+.rain-ground { position: absolute; bottom: 0; height: 4px; width: 100%; background: var(--error); }
+.reduced-motion .rain-word { transition: none; }

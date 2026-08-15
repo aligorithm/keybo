@@ -114,3 +114,12 @@ button.lesson-btn:hover { border-color: var(--brand); }
 .rain-word { position: absolute; left: 50%; transform: translateX(-50%); font-family: ui-monospace, Menlo, monospace; font-size: 24px; letter-spacing: 1px; color: var(--ink); }
 .rain-ground { position: absolute; bottom: 0; height: 4px; width: 100%; background: var(--error); }
 .reduced-motion .rain-word { transition: none; }
+
+/* Speed race game */
+.race-track { margin: 16px 0; display: grid; gap: 10px; }
+.race-lane { display: flex; align-items: center; gap: 10px; }
+.race-label { width: 48px; font-weight: 600; color: var(--slate); font-size: 14px; }
+.race-bar { flex: 1; height: 16px; background: var(--cloud); border-radius: var(--radius-button); overflow: hidden; }
+.race-fill { height: 100%; background: var(--brand); transition: width .2s linear; }
+.race-fill.rival { background: var(--locked); }
+.reduced-motion .race-fill { transition: none; }

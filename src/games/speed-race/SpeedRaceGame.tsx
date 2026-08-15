@@ -1,0 +1,112 @@
+// src/games/speed-race/SpeedRaceGame.tsx
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useTypingSession } from '../../react/useTypingSession';
+import { useKeystrokeCapture } from '../../react/useKeystrokeCapture';
+import { useProgress } from '../../app/progress-context';
+import { GameHud } from '../shared/GameHud';
+import { sfx } from '../../audio/sfx';
+
+export const RACE_PASSAGE = 'the quick brown fox jumps over the lazy dog';
+const RIVAL_TICK_MS = 100;
+const FINISH_POINTS = 25;
+const WIN_POINTS = 75;
+const DEFAULT_RIVAL_WPM = 20;
+
+export function SpeedRaceGame({ rivalWpm }: { rivalWpm?: number }) {
+  const navigate = useNavigate();
+  const { progress, addPoints } = useProgress();
+  const rival = rivalWpm ?? progress.baseline?.wpm ?? DEFAULT_RIVAL_WPM;
+
+  const { session, snapshot } = useTypingSession({ target: RACE_PASSAGE });
+  const onChar = useCallback((c: string) => session.handleKey(c), [session]);
+  useKeystrokeCapture(onChar, snapshot.status !== 'complete');
+
+  const [rivalProgress, setRivalProgress] = useState(0); // 0..1
+  const [outcome, setOutcome] = useState<'racing' | 'win' | 'lose'>('racing');
+  const [points, setPoints] = useState(0);
+
+  const rivalTotalMs = (RACE_PASSAGE.length / (rival * 5)) * 60_000;
+  const youProgress = snapshot.cursor / RACE_PASSAGE.length;
+
+  // The race state lives in refs and every setter receives a plain value.
+  // outcomeRef doubles as the "already settled" guard: whichever path reaches
+  // the finish first flips it, so points are awarded exactly once even when
+  // you and the rival cross the line in the same commit.
+  const outcomeRef = useRef<'racing' | 'win' | 'lose'>('racing');
+  const rivalRef = useRef(0); // 0..1, only ever assigned <1 or exactly 1
+
+  const settle = useCallback((won: boolean) => {
+    if (outcomeRef.current !== 'racing') return;
+    outcomeRef.current = won ? 'win' : 'lose';
+    const total = won ? FINISH_POINTS + WIN_POINTS : 0;
+    setPoints(total);
+    setOutcome(won ? 'win' : 'lose');
+    addPoints(total);
+    sfx.play(won ? 'celebrate' : 'error');
+  }, [addPoints]);
+
+  // Rival timer. Like WordRain, the position advances in a ref inside the
+  // interval and plain values are flushed to state. When many ticks coalesce
+  // into one commit (fake timers under act(), or a throttled background tab),
+  // the tick that first crosses the line settles the race exactly once; the
+  // ticks after it see a non-'racing' outcomeRef and do nothing.
+  useEffect(() => {
+    if (outcome !== 'racing') return;
+
+    const tick = () => {
+      if (outcomeRef.current !== 'racing') return;
+      const next = rivalRef.current + RIVAL_TICK_MS / rivalTotalMs;
+      if (next >= 1) {
+        rivalRef.current = 1;
+        setRivalProgress(1);
+        settle(false);
+      } else {
+        rivalRef.current = next;
+        setRivalProgress(next);
+      }
+    };
+
+    const id = setInterval(tick, RIVAL_TICK_MS);
+    return () => clearInterval(id);
+  }, [outcome, rivalTotalMs, settle]);
+
+  // Your finish: if the session is complete the race is still unsettled, you
+  // beat the clock — the rival's tick would have settled it otherwise.
+  useEffect(() => {
+    if (snapshot.status === 'complete') settle(true);
+  }, [snapshot.status, settle]);
+
+  const stat = outcome === 'racing' ? `${Math.round(snapshot.wpm)} WPM` : outcome === 'win' ? 'Won' : 'Lost';
+
+  return (
+    <main className="practice">
+      <GameHud title="Speed race" stat={stat} points={points} onExit={() => navigate('/games')} />
+      <div className="race-track">
+        <div className="race-lane">
+          <div className="race-label">You</div>
+          <div className="race-bar"><div className="race-fill" style={{ width: `${youProgress * 100}%` }} /></div>
+        </div>
+        <div className="race-lane">
+          <div className="race-label">Rival</div>
+          <div className="race-bar"><div className="race-fill rival" style={{ width: `${rivalProgress * 100}%` }} /></div>
+        </div>
+      </div>
+      <p className="prompt">
+        {snapshot.target.split('').map((ch, i) => {
+          const classes = ['char'];
+          if (i < snapshot.cursor) classes.push('char-done');
+          else if (i === snapshot.cursor && snapshot.status !== 'complete') classes.push('char-current');
+          return <span className={classes.join(' ')} key={i}>{ch === ' ' ? ' ' : ch}</span>;
+        })}
+      </p>
+      {outcome !== 'racing' && (
+        <section className="summary" role="status">
+          <h2 className="done">{outcome === 'win' ? 'You win! 🏁' : 'Rival wins — try again!'}</h2>
+          <p className="done">{points} points</p>
+          <button className="btn" onClick={() => navigate('/games')}>Back to games</button>
+        </section>
+      )}
+    </main>
+  );
+}

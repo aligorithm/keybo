@@ -61,3 +61,22 @@ are exactly the correctness gate the plan asked for.
   lessons list item). Shipped as `getByRole('heading', { level: 1, name: ... })`.
 - **Task 7 — tsc strict fix:** the lesson lookup needed a narrowed type; extracted a
   `const lesson = ...` arrow to satisfy `tsc` strict mode. Behavior-neutral.
+
+---
+
+# Phase 3 follow-ups (from final whole-branch review)
+
+## Fix pre-merge — DONE (932c291)
+- Speed-race 25-point finish tier restored (was unreachable after the settle() redesign) — RED→GREEN pinned.
+- `.lesson-btn:hover` covers anchor cards (locked cards keep transparent border); ★ aria-hidden in GameHud; dead template literal removed.
+
+## Deferred (tracked for Phase 4/5/6)
+- **Lift settings into a context before Phase 4 adds more `useSettings` consumers** (multi-instance overwrite hazard — latent now because routes are exclusive; verified).
+- ESLint + `eslint-plugin-react-hooks` wired into `pnpm test`/CI — three games hand-roll effect deps/ref guards with no mechanical check; Phase 4 adds three more.
+- Word rain: wrong-key feedback (no per-key tone/flash — total silence on mistype); reduced-motion tick path untested.
+- `sfx`: `resume()` suspended AudioContext (timer-first play edge); `webkitAudioContext` fallback.
+- Registry: type `unlocksAfterLesson` as `Lesson['id'] | null` (compile-time tie to curriculum).
+- `GameRoute` ternary → component map when Phase 4 games land; `useOnceOnComplete` extraction after Phase 4 (3 copies exist).
+- Finger drills: `setBest`-inside-updater (pure-updater contract; idempotent today); test-2 persistence + letters-only pool unasserted.
+- Phase 5 product note: word rain banks points only at round end — exiting with cleared words forfeits them (confirm-on-exit or banking mechanic).
+- Phase 6 tokens: `--streak` (~2:1 on white) fails WCAG 1.4.3 for HUD points text.

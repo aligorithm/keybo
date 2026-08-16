@@ -66,7 +66,7 @@ export function FingerDrillsGame({ targets = undefined }: { targets?: string[] }
   if (roundOver) {
     return (
       <main className="practice">
-        <GameHud title="Finger drills" stat={`Done`} points={points} onExit={() => navigate('/games')} />
+        <GameHud title="Finger drills" stat="Done" points={points} onExit={() => navigate('/games')} />
         <section className="summary" role="status">
           <h2 className="done">Round complete!</h2>
           <p className="muted">{firstTry} of {prompts.length} first try · best streak {best}</p>

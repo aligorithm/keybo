@@ -39,4 +39,16 @@ describe('SpeedRaceGame', () => {
     const summary = within(screen.getByRole('status'));
     expect(summary.getByText(/0 points/i)).toBeInTheDocument();
   });
+
+  it('still awards the 25-point finish tier when you complete the passage after the rival', () => {
+    vi.useFakeTimers();
+    renderGame(600); // rival wins in ~860ms
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(screen.getByText(/Rival wins/i)).toBeInTheDocument();
+    typeText(RACE_PASSAGE); // finishing after the loss still earns the finish tier
+    expect(screen.getByText(/Rival wins/i)).toBeInTheDocument(); // outcome unchanged
+    const summary = within(screen.getByRole('status'));
+    expect(summary.getByText(/25 points/i)).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('keybo:progress') ?? '{}').points).toBe(25);
+  });
 });

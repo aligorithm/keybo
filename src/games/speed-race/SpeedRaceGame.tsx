@@ -31,19 +31,23 @@ export function SpeedRaceGame({ rivalWpm }: { rivalWpm?: number }) {
 
   // The race state lives in refs and every setter receives a plain value.
   // outcomeRef doubles as the "already settled" guard: whichever path reaches
-  // the finish first flips it, so points are awarded exactly once even when
-  // you and the rival cross the line in the same commit.
+  // the finish first flips it, so the outcome is decided exactly once even
+  // when you and the rival cross the line in the same commit.
   const outcomeRef = useRef<'racing' | 'win' | 'lose'>('racing');
   const rivalRef = useRef(0); // 0..1, only ever assigned <1 or exactly 1
+  const finishAwardedRef = useRef(false);
 
   const settle = useCallback((won: boolean) => {
     if (outcomeRef.current !== 'racing') return;
     outcomeRef.current = won ? 'win' : 'lose';
-    const total = won ? FINISH_POINTS + WIN_POINTS : 0;
-    setPoints(total);
+    setPoints(won ? FINISH_POINTS + WIN_POINTS : 0);
     setOutcome(won ? 'win' : 'lose');
-    addPoints(total);
-    sfx.play(won ? 'celebrate' : 'error');
+    if (won) {
+      addPoints(FINISH_POINTS + WIN_POINTS);
+      sfx.play('celebrate');
+    } else {
+      sfx.play('error');
+    }
   }, [addPoints]);
 
   // Rival timer. Like WordRain, the position advances in a ref inside the
@@ -71,11 +75,21 @@ export function SpeedRaceGame({ rivalWpm }: { rivalWpm?: number }) {
     return () => clearInterval(id);
   }, [outcome, rivalTotalMs, settle]);
 
-  // Your finish: if the session is complete the race is still unsettled, you
-  // beat the clock — the rival's tick would have settled it otherwise.
+  // Your finish: completing the passage always earns the finish tier (25).
+  // If the race is still unsettled you also beat the rival (+75 win tier).
+  // If the rival already won, only the finish tier is banked — idempotently,
+  // because this effect can re-run after the award. (On the win path the
+  // tier is part of settle()'s 100, so nothing more is awarded here.)
   useEffect(() => {
-    if (snapshot.status === 'complete') settle(true);
-  }, [snapshot.status, settle]);
+    if (snapshot.status !== 'complete') return;
+    if (outcomeRef.current === 'racing') {
+      settle(true);
+    } else if (outcomeRef.current === 'lose' && !finishAwardedRef.current) {
+      finishAwardedRef.current = true;
+      setPoints(FINISH_POINTS);
+      addPoints(FINISH_POINTS);
+    }
+  }, [snapshot.status, settle, addPoints]);
 
   const stat = outcome === 'racing' ? `${Math.round(snapshot.wpm)} WPM` : outcome === 'win' ? 'Won' : 'Lost';
 

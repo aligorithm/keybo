@@ -12,7 +12,7 @@ export function GameHud({ title, stat, points, onExit }: GameHudProps) {
       <button className="btn-link" onClick={onExit}>Exit</button>
       <span className="game-hud-title">{title}</span>
       <span className="game-hud-stat">{stat}</span>
-      <span className="game-hud-points">★ {points} points</span>
+      <span className="game-hud-points"><span aria-hidden="true">★</span> {points} points</span>
     </header>
   );
 }

@@ -95,7 +95,7 @@ export function SpeedRaceGame({ rivalWpm }: { rivalWpm?: number }) {
 
   return (
     <main className="practice">
-      <GameHud title="Speed race" stat={stat} points={points} onExit={() => navigate('/games')} />
+      <GameHud title="Speed race" stat={stat} points={points} onExit={() => { void navigate('/games'); }} />
       <div className="race-track">
         <div className="race-lane">
           <div className="race-label">You</div>
@@ -118,7 +118,7 @@ export function SpeedRaceGame({ rivalWpm }: { rivalWpm?: number }) {
         <section className="summary" role="status">
           <h2 className="done">{outcome === 'win' ? 'You win! 🏁' : 'Rival wins — try again!'}</h2>
           <p className="done">{points} points</p>
-          <button className="btn" onClick={() => navigate('/games')}>Back to games</button>
+          <button className="btn" onClick={() => { void navigate('/games'); }}>Back to games</button>
         </section>
       )}
     </main>

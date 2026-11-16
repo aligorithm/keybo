@@ -8,12 +8,15 @@ export function clampedDelta(nowMs: number, lastMs: number): number {
 }
 
 /** requestAnimationFrame loop for the 3D games. `step` receives the clamped
- *  delta in ms; it may change identity freely (kept in a ref). While
- *  `active` is false the loop is cancelled — RAF also stops firing when the
- *  tab is hidden, and the clamp keeps the first frame back small. */
+ *  delta in ms; it may change identity freely (kept current in an effect —
+ *  not during render — per react-hooks/refs). While `active` is false the
+ *  loop is cancelled — RAF also stops firing when the tab is hidden, and
+ *  the clamp keeps the first frame back small. */
 export function useGameLoop(step: (dtMs: number) => void, active: boolean): void {
   const stepRef = useRef(step);
-  stepRef.current = step;
+  useEffect(() => {
+    stepRef.current = step;
+  }, [step]);
   useEffect(() => {
     if (!active) return;
     let raf = 0;

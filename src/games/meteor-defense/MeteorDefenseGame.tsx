@@ -76,6 +76,9 @@ export function MeteorDefenseGame({ words = undefined, fixedTickMs = undefined }
     );
   }, [progress.completedLessonIds, settings.reducedMotion, addPoints, words]);
 
+  // The lazy initializer pattern is idiomatic; makeLogic only touches refs
+  // inside event callbacks fired after render, never during initialization.
+  // eslint-disable-next-line react-hooks/refs
   const [logic, setLogic] = useState(makeLogic);
   const snapshot = useSyncExternalStore(logic.subscribe, logic.getSnapshot);
   const playing = snapshot.status === 'playing';
@@ -92,6 +95,9 @@ export function MeteorDefenseGame({ words = undefined, fixedTickMs = undefined }
       const onResize = () => scene.resize(canvas.clientWidth, canvas.clientHeight);
       window.addEventListener('resize', onResize);
       onResize();
+      // Feature detection needs the mounted canvas; state is the only way to
+      // reflect the result in the render output.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setGlAvailable(true);
       return () => {
         window.removeEventListener('resize', onResize);
@@ -141,7 +147,7 @@ export function MeteorDefenseGame({ words = undefined, fixedTickMs = undefined }
 
   return (
     <main className="practice">
-      <GameHud title="Meteor defense" stat={stat} points={banked} onExit={() => navigate('/games')} />
+      <GameHud title="Meteor defense" stat={stat} points={banked} onExit={() => { void navigate('/games'); }} />
       {playing ? (
         <>
           <div
@@ -189,7 +195,7 @@ export function MeteorDefenseGame({ words = undefined, fixedTickMs = undefined }
           <p className="done">{banked} points</p>
           <div className="summary-actions">
             <button className="btn" onClick={playAgain}>Play again</button>
-            <button className="btn-link" onClick={() => navigate('/games')}>Back to games</button>
+            <button className="btn-link" onClick={() => { void navigate('/games'); }}>Back to games</button>
           </div>
         </section>
       )}

@@ -20,7 +20,11 @@ function prefersReducedMotion(): boolean {
 function load(): A11ySettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return { reducedMotion: prefersReducedMotion(), muted: false, ...JSON.parse(raw) };
+    if (raw) {
+      // Corrupt shapes fall back to the defaults below via the catch.
+      const parsed = JSON.parse(raw) as Partial<A11ySettings>;
+      return { reducedMotion: prefersReducedMotion(), muted: false, ...parsed };
+    }
   } catch {
     /* ignore corrupt storage */
   }

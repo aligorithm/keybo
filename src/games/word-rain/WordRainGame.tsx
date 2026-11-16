@@ -97,12 +97,12 @@ export function WordRainGame({ words = undefined }: { words?: string[] }) {
   if (phase === 'over') {
     return (
       <main className="practice">
-        <GameHud title="Word rain" stat="Over" points={total} onExit={() => navigate('/games')} />
+        <GameHud title="Word rain" stat="Over" points={total} onExit={() => { void navigate('/games'); }} />
         <section className="summary" role="status">
           <h2 className="done">Round over — nice try!</h2>
           <p className="muted">{cleared} cleared · {misses} missed</p>
           <p className="done">{total} points</p>
-          <button className="btn" onClick={() => navigate('/games')}>Back to games</button>
+          <button className="btn" onClick={() => { void navigate('/games'); }}>Back to games</button>
         </section>
       </main>
     );
@@ -114,7 +114,7 @@ export function WordRainGame({ words = undefined }: { words?: string[] }) {
         title="Word rain"
         stat={`${cleared} cleared · ${misses}/${MAX_MISSES} missed`}
         points={0}
-        onExit={() => navigate('/games')}
+        onExit={() => { void navigate('/games'); }}
       />
       <div className="rain-area" data-testid="rain-area">
         <div className="rain-word" style={{ top: `${Math.min(y, 100)}%` }}>{word}</div>

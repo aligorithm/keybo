@@ -16,7 +16,7 @@ export function OnboardingScreen() {
 
   function finish() {
     onboard();
-    navigate('/lessons');
+    void navigate('/lessons');
   }
 
   if (step === 0) {

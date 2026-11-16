@@ -1,5 +1,5 @@
 // src/app/LessonScreen.tsx
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Navigate } from 'react-router-dom';
 import { getLesson, LESSONS, starsForTime, starDisplay } from '../curriculum/lessons';
 import { TypingExercise } from '../components/TypingExercise';
@@ -16,8 +16,9 @@ export function LessonScreen() {
 
   const [drillIndex, setDrillIndex] = useState(0);
   const [done, setDone] = useState(false);
-  // Timed lessons: total time across drills, accumulated as each drill completes.
-  const elapsedRef = useRef(0);
+  // Timed lessons: total time across drills, accumulated as each drill
+  // completes (state, so the summary re-renders the moment it changes).
+  const [elapsedMs, setElapsedMs] = useState(0);
 
   if (!lesson) return <Navigate to="/lessons" replace />;
 
@@ -26,7 +27,7 @@ export function LessonScreen() {
 
   const handleComplete = (snapshot: SessionSnapshot) => {
     addKeyStats(snapshot.keyStats);
-    elapsedRef.current += snapshot.elapsedMs;
+    setElapsedMs((t) => t + snapshot.elapsedMs);
     if (!isLast) {
       setDrillIndex((i) => i + 1);
     } else {
@@ -44,7 +45,7 @@ export function LessonScreen() {
       </header>
 
       {done ? (
-        <LessonSummary lesson={lesson} totalMs={elapsedRef.current} />
+        <LessonSummary lesson={lesson} totalMs={elapsedMs} />
       ) : (
         <TypingExercise
           key={drillIndex}
@@ -54,7 +55,7 @@ export function LessonScreen() {
         />
       )}
 
-      <p><button className="btn-link" onClick={() => navigate('/lessons')}>Back to lessons</button></p>
+      <p><button className="btn-link" onClick={() => { void navigate('/lessons'); }}>Back to lessons</button></p>
     </main>
   );
 }
@@ -85,7 +86,7 @@ function LessonSummary({ lesson, totalMs }: { lesson: Lesson; totalMs: number })
       )}
       {weak.length > 0 && <p className="muted">Keys to practice: {weak.join(', ')}</p>}
       {next ? (
-        <button className="btn" onClick={() => navigate(`/lesson/${next.id}`)}>
+        <button className="btn" onClick={() => { void navigate(`/lesson/${next.id}`); }}>
           Next: {next.title}
         </button>
       ) : (

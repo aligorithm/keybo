@@ -310,7 +310,7 @@ export class MeteorScene {
       if (mesh.geometry) mesh.geometry.dispose();
     });
     v.texture.dispose();
-    (v.sprite.material as THREE.SpriteMaterial).dispose();
+    (v.sprite.material).dispose();
     this.visuals.delete(id);
   }
 
@@ -363,7 +363,7 @@ export class MeteorScene {
         positions.needsUpdate = true;
         (b.points.material as THREE.PointsMaterial).opacity = Math.max(0, b.ttlMs / 700);
       } else {
-        const ring = b.points as THREE.Mesh;
+        const ring = b.points;
         ring.scale.multiplyScalar(1 + dtMs * 0.004);
         (ring.material as THREE.MeshBasicMaterial).opacity = Math.max(0, b.ttlMs / 260) * 0.85;
       }
@@ -373,8 +373,8 @@ export class MeteorScene {
           b.points.geometry.dispose();
           (b.points.material as THREE.PointsMaterial).dispose();
         } else {
-          (b.points as THREE.Mesh).geometry.dispose();
-          ((b.points as THREE.Mesh).material as THREE.MeshBasicMaterial).dispose();
+          (b.points).geometry.dispose();
+          ((b.points).material as THREE.MeshBasicMaterial).dispose();
         }
         this.bursts.splice(i, 1);
       }

@@ -67,12 +67,12 @@ export function FingerDrillsGame({ targets = undefined }: { targets?: string[] }
   if (roundOver) {
     return (
       <main className="practice">
-        <GameHud title="Finger drills" stat="Done" points={points} onExit={() => navigate('/games')} />
+        <GameHud title="Finger drills" stat="Done" points={points} onExit={() => { void navigate('/games'); }} />
         <section className="summary" role="status">
           <h2 className="done">Round complete!</h2>
           <p className="muted">{firstTry} of {prompts.length} first try · best streak {best}</p>
           <p className="done">{points} points</p>
-          <button className="btn" onClick={() => navigate('/games')}>Back to games</button>
+          <button className="btn" onClick={() => { void navigate('/games'); }}>Back to games</button>
         </section>
       </main>
     );
@@ -84,7 +84,7 @@ export function FingerDrillsGame({ targets = undefined }: { targets?: string[] }
         title="Finger drills"
         stat={`${index + 1} / ${prompts.length} · streak ${streak}`}
         points={0}
-        onExit={() => navigate('/games')}
+        onExit={() => { void navigate('/games'); }}
       />
       <Target key={index} char={prompts[index]} onDone={handleTargetDone} />
     </main>

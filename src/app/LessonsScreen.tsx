@@ -44,7 +44,7 @@ export function LessonsScreen() {
                     {unlocked ? (
                       <button
                         className="lesson-btn"
-                        onClick={() => navigate(`/lesson/${lesson.id}`)}
+                        onClick={() => { void navigate(`/lesson/${lesson.id}`); }}
                         aria-label={`${lesson.title}, difficulty ${lesson.difficulty} of 3, ${status}`}
                       >
                         <span>{lesson.title}</span>

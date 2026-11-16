@@ -8,12 +8,17 @@ export interface Progress {
   keyStats: KeyStatsMap;
   baseline: { wpm: number; accuracy: number } | null;
   points: number;
+  /** Best star rating (0-3) achieved per timed lesson id. */
+  lessonStars: Record<string, number>;
 }
 
 const STORAGE_KEY = 'keybo:progress';
 
 export function emptyProgress(): Progress {
-  return { onboarded: false, completedLessonIds: [], keyStats: {}, baseline: null, points: 0 };
+  return {
+    onboarded: false, completedLessonIds: [], keyStats: {}, baseline: null, points: 0,
+    lessonStars: {},
+  };
 }
 
 // Present fields must be sane; absent fields are fine — they fall back to the
@@ -32,7 +37,10 @@ function isProgressLike(v: unknown): v is Progress {
       && typeof (p.baseline as { wpm?: unknown }).wpm === 'number'
       && typeof (p.baseline as { accuracy?: unknown }).accuracy === 'number');
   const pointsOk = p.points === undefined || typeof p.points === 'number';
-  return onboardedOk && lessonsOk && statsOk && baselineOk && pointsOk;
+  const starsOk = p.lessonStars === undefined
+    || (typeof p.lessonStars === 'object' && p.lessonStars !== null
+      && Object.values(p.lessonStars).every((v) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 3));
+  return onboardedOk && lessonsOk && statsOk && baselineOk && pointsOk && starsOk;
 }
 
 export function loadProgress(): Progress {
@@ -80,4 +88,11 @@ export function setBaseline(p: Progress, baseline: { wpm: number; accuracy: numb
 export function addPoints(p: Progress, n: number): Progress {
   if (!Number.isFinite(n) || n <= 0) return p;
   return { ...p, points: p.points + Math.round(n) };
+}
+
+/** Keep the best star rating per lesson (idempotent; never lowers a rating). */
+export function setLessonStars(p: Progress, id: string, stars: number): Progress {
+  const prev = p.lessonStars[id] ?? 0;
+  if (!Number.isInteger(stars) || stars <= prev) return p;
+  return { ...p, lessonStars: { ...p.lessonStars, [id]: stars } };
 }

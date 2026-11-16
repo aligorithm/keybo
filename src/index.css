@@ -7,6 +7,8 @@
   --success: #639922;
   --error: #E24B4A;
   --streak: #EF9F27;
+  /** Amber tuned for text on light surfaces (WCAG AA); --streak is for fills. */
+  --streak-ink: #8A5200;
   --space: #378ADD;
   --robot: #D85A30;
   --locked: #B4B2A9;
@@ -86,8 +88,19 @@ h1 { font-weight: 600; }
 .lesson-header h1 { margin-bottom: 0; }
 .lesson-header .muted { margin-top: 4px; }
 .summary { margin: 16px 0; }
+.stars { color: var(--streak-ink); font-size: 28px; letter-spacing: 3px; }
+.stars .muted { font-size: 15px; letter-spacing: normal; }
 
-.lesson-list { list-style: none; padding: 0; max-width: 420px; }
+/* Grouped lesson list */
+.lesson-group { margin-top: 8px; }
+.lesson-group-title {
+  font-size: 15px; font-weight: 600; color: var(--slate);
+  text-transform: uppercase; letter-spacing: 1px; margin: 24px 0 4px;
+}
+.lesson-side { display: inline-flex; align-items: center; gap: 10px; }
+.lesson-difficulty { color: var(--streak-ink); font-size: 11px; letter-spacing: 2px; }
+
+.lesson-list { list-style: none; padding: 0; max-width: 520px; }
 .lesson-item { margin: 8px 0; }
 .lesson-btn {
   display: flex; justify-content: space-between; align-items: center; width: 100%;
@@ -105,7 +118,7 @@ h1 { font-weight: 600; }
 /* Shared GameHud component */
 .game-hud { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
 .game-hud-title { font-weight: 600; }
-.game-hud-points { margin-left: auto; color: var(--streak); font-variant-numeric: tabular-nums; font-weight: 600; }
+.game-hud-points { margin-left: auto; color: var(--streak-ink); font-variant-numeric: tabular-nums; font-weight: 600; }
 
 /* Finger drills game */
 .finger-drill-target { text-align: center; font-size: 48px; letter-spacing: 2px; }

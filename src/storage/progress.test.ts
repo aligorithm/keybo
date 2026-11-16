@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
   emptyProgress, loadProgress, saveProgress,
-  markOnboarded, completeLesson, recordKeyStats, setBaseline,
+  markOnboarded, completeLesson, recordKeyStats, setBaseline, setLessonStars,
 } from './progress';
 
 describe('progress storage', () => {
@@ -11,6 +11,7 @@ describe('progress storage', () => {
   it('emptyProgress has the default shape', () => {
     expect(emptyProgress()).toEqual({
       onboarded: false, completedLessonIds: [], keyStats: {}, baseline: null, points: 0,
+      lessonStars: {},
     });
   });
 
@@ -68,6 +69,20 @@ describe('progress storage', () => {
 
   it('emptyProgress includes points: 0', () => {
     expect(emptyProgress().points).toBe(0);
+  });
+
+  it('setLessonStars keeps the best rating and is idempotent', () => {
+    let p = emptyProgress();
+    p = setLessonStars(p, 'timed', 2);
+    p = setLessonStars(p, 'timed', 1); // lower rating: ignored
+    expect(p.lessonStars['timed']).toBe(2);
+    p = setLessonStars(p, 'timed', 3); // higher rating: kept
+    expect(p.lessonStars['timed']).toBe(3);
+  });
+
+  it('rejects star payloads with out-of-range values', () => {
+    localStorage.setItem('keybo:progress', JSON.stringify({ lessonStars: { timed: 5 } }));
+    expect(loadProgress()).toEqual(emptyProgress());
   });
 });
 

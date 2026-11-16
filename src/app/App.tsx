@@ -14,9 +14,12 @@ import { FingerDrillsGame } from '../games/finger-drills/FingerDrillsGame';
 import { WordRainGame } from '../games/word-rain/WordRainGame';
 import { SpeedRaceGame } from '../games/speed-race/SpeedRaceGame';
 
-// The 3D game pulls in three.js; a lazy chunk keeps the core bundle small.
+// The 3D games pull in three.js; lazy chunks keep the core bundle small.
 const MeteorDefenseGame = lazy(
   () => import('../games/meteor-defense/MeteorDefenseGame').then((m) => ({ default: m.MeteorDefenseGame })),
+);
+const BalloonPopGame = lazy(
+  () => import('../games/balloon-pop/BalloonPopGame').then((m) => ({ default: m.BalloonPopGame })),
 );
 
 // Registry ids map to components here; a missing entry means a broken route.
@@ -24,6 +27,7 @@ const GAME_COMPONENTS: Record<string, ComponentType> = {
   'finger-drills': FingerDrillsGame,
   'word-rain': WordRainGame,
   'speed-race': SpeedRaceGame,
+  'balloon-pop': BalloonPopGame,
   'meteor-defense': MeteorDefenseGame,
 };
 

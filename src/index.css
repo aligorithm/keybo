@@ -153,6 +153,13 @@ h1 { font-weight: 600; }
 .meter-fill { display: block; height: 100%; background: var(--error); }
 .summary-actions { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
 
+/* Balloon pop */
+.balloon-stage {
+  position: relative; height: 380px; border-radius: var(--radius-card);
+  overflow: hidden; margin: 12px 0; background: #bfe0f5; border: 2px solid #9cc8e4;
+}
+.balloon-stage canvas { width: 100%; height: 100%; display: block; }
+
 /* Meteor defense */
 .meteor-stage {
   position: relative; height: 380px; border-radius: var(--radius-card);

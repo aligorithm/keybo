@@ -4,7 +4,9 @@ import { GAME_META, getGameMeta, isGameUnlocked } from './registry';
 
 describe('game registry', () => {
   it('has the registered games with unique ids', () => {
-    expect(GAME_META.map((g) => g.id)).toEqual(['finger-drills', 'word-rain', 'speed-race', 'meteor-defense']);
+    expect(GAME_META.map((g) => g.id)).toEqual([
+      'finger-drills', 'word-rain', 'speed-race', 'balloon-pop', 'meteor-defense',
+    ]);
     expect(new Set(GAME_META.map((g) => g.id)).size).toBe(GAME_META.length);
   });
   it('finger drills are always unlocked', () => {
@@ -19,6 +21,10 @@ describe('game registry', () => {
   it('meteor defense unlocks after the full-alphabet lesson', () => {
     expect(isGameUnlocked('meteor-defense', [])).toBe(false);
     expect(isGameUnlocked('meteor-defense', ['home', 'top', 'bottom', 'capitals', 'common-words', 'full-alphabet'])).toBe(true);
+  });
+  it('balloon pop unlocks after the shift-and-capitals lesson', () => {
+    expect(isGameUnlocked('balloon-pop', ['home', 'top'])).toBe(false);
+    expect(isGameUnlocked('balloon-pop', ['home', 'top', 'bottom', 'capitals'])).toBe(true);
   });
   it('unknown ids are not unlockable', () => {
     expect(isGameUnlocked('nope', ['home', 'top'])).toBe(false);

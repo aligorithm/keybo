@@ -5,6 +5,7 @@ export const GAME_META: GameMeta[] = [
   { id: 'finger-drills', name: 'Finger drills', theme: 'tutorial', accent: 'var(--brand)', unlocksAfterLesson: null },
   { id: 'word-rain', name: 'Word rain', theme: 'playful', accent: 'var(--streak)', unlocksAfterLesson: 'home' },
   { id: 'speed-race', name: 'Speed race', theme: 'racing', accent: 'var(--robot)', unlocksAfterLesson: 'top' },
+  { id: 'meteor-defense', name: 'Meteor defense', theme: 'space', accent: 'var(--space)', unlocksAfterLesson: 'full-alphabet' },
 ];
 
 export function getGameMeta(id: string): GameMeta | undefined {

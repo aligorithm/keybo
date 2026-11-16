@@ -24,15 +24,17 @@ describe('GamesScreen', () => {
     expect(screen.getByText(/240/)).toBeInTheDocument();
   });
 
-  it('locks word rain and speed race before the curriculum gates them', () => {
+  it('locks the curriculum-gated games before their lessons are done', () => {
     renderWith(EMPTY);
     expect(screen.getByText(/Finger drills/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Locked/i).length).toBe(2);
+    // word rain, speed race, and meteor defense are all still locked
+    expect(screen.getAllByText(/Locked/i).length).toBe(3);
     expect(screen.getByRole('link', { name: /Finger drills/i })).toBeInTheDocument();
   });
 
   it('unlocks word rain after home', () => {
     renderWith(JSON.stringify({ onboarded: true, completedLessonIds: ['home'], keyStats: {}, baseline: null, points: 0 }));
-    expect(screen.getAllByText(/Locked/i).length).toBe(1); // only speed race
+    // only speed race and meteor defense remain locked
+    expect(screen.getAllByText(/Locked/i).length).toBe(2);
   });
 });

@@ -1,5 +1,6 @@
 // src/app/App.tsx
 import type { ComponentType } from 'react';
+import { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { ProgressProvider, useProgress } from './progress-context';
 import { OnboardingScreen } from './OnboardingScreen';
@@ -12,14 +13,17 @@ import { FingerDrillsGame } from '../games/finger-drills/FingerDrillsGame';
 import { WordRainGame } from '../games/word-rain/WordRainGame';
 import { SpeedRaceGame } from '../games/speed-race/SpeedRaceGame';
 
-// 3D games (meteor-defense, balloon-pop, road-rally) will be lazy-loaded from
-// separate chunks here as they land, keeping three.js out of the core bundle.
+// The 3D game pulls in three.js; a lazy chunk keeps the core bundle small.
+const MeteorDefenseGame = lazy(
+  () => import('../games/meteor-defense/MeteorDefenseGame').then((m) => ({ default: m.MeteorDefenseGame })),
+);
 
 // Registry ids map to components here; a missing entry means a broken route.
 const GAME_COMPONENTS: Record<string, ComponentType> = {
   'finger-drills': FingerDrillsGame,
   'word-rain': WordRainGame,
   'speed-race': SpeedRaceGame,
+  'meteor-defense': MeteorDefenseGame,
 };
 
 function Root() {
@@ -44,7 +48,11 @@ function GameRoute() {
   if (!meta || !Component || !isGameUnlocked(id, progress.completedLessonIds)) {
     return <Navigate to="/games" replace />;
   }
-  return <Component key={id} />;
+  return (
+    <Suspense fallback={<main className="practice"><p className="muted">Loading…</p></main>}>
+      <Component key={id} />
+    </Suspense>
+  );
 }
 
 export function App() {

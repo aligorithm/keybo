@@ -80,3 +80,27 @@ are exactly the correctness gate the plan asked for.
 - Finger drills: `setBest`-inside-updater (pure-updater contract; idempotent today); test-2 persistence + letters-only pool unasserted.
 - Phase 5 product note: word rain banks points only at round end — exiting with cleared words forfeits them (confirm-on-exit or banking mechanic).
 - Phase 6 tokens: `--streak` (~2:1 on white) fails WCAG 1.4.3 for HUD points text.
+
+---
+
+# Phase 4/5 follow-ups (from the games-expansion work)
+
+## Phase 3 deferred items — resolved during Phase 4/5
+- **Settings lifted into a root `SettingsProvider`** (`src/a11y/settings-context.tsx`, 5ff6776) — single owner,
+  persists, applies the reduced-motion class and `sfx.muted`; consumers read via `useSettings()`.
+- **ESLint wired into `pnpm test`** (b53ae69) — flat config, typescript-eslint (type-aware) + react-hooks +
+  react-refresh. TS7 has no API, so tooling resolves `typescript` → `@typescript/typescript6` while `tsc` comes
+  from `@typescript/native` (npm aliases — do not "fix" the peer warnings by removing them).
+- **Word rain rebuilt on the lock-on logic pattern** (2af17f5): per-word point banking (no forfeit on exit —
+  the Phase 5 note above is resolved), freeze/burst power-ups, error tone on mistypes (was silent), DOM/CSS-only
+  rendering (no three.js needed).
+- **`GameRoute` ternary → `GAME_COMPONENTS` map** with lazy chunks for every three.js game; `unlocksAfterLesson`
+  typed `Lesson['id'] | null` (`src/games/types.ts`).
+
+## Still open (carried forward)
+- `useOnceOnComplete` extraction — the settle-once guard pattern now exists in 4 hand-rolled variants
+  (meteor, word rain, speed race, balloon timer); extract when a 5th appears.
+- `sfx`: `resume()` suspended AudioContext; `webkitAudioContext` fallback.
+- Finger drills: `setBest`-inside-updater; test-2 persistence + letters-only pool unasserted.
+- Word rain reduced-motion tick path still untested (logic is tick-source agnostic; low risk).
+- Phase 6 tokens: `--streak` contrast fail (above) plus the color-only key flash items from Phase 1.

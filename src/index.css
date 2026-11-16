@@ -124,8 +124,14 @@ h1 { font-weight: 600; }
 .finger-drill-target { text-align: center; font-size: 48px; letter-spacing: 2px; }
 
 /* Word rain game */
-.rain-area { position: relative; height: 220px; border: 2px dashed var(--locked); border-radius: var(--radius-card); overflow: hidden; margin: 16px 0; background: var(--white); }
-.rain-word { position: absolute; left: 50%; transform: translateX(-50%); font-family: ui-monospace, Menlo, monospace; font-size: 24px; letter-spacing: 1px; color: var(--ink); }
+.rain-area { position: relative; height: 260px; border: 2px dashed var(--locked); border-radius: var(--radius-card); overflow: hidden; margin: 16px 0; background: var(--white); }
+.rain-word { position: absolute; transform: translateX(-50%); font-family: ui-monospace, Menlo, monospace; font-size: 24px; letter-spacing: 1px; color: var(--ink); }
+.rain-word.locked { color: var(--brand); font-weight: 700; }
+.rain-word .char-done { color: var(--streak); }
+.rain-word .char-current { border-bottom: 3px solid var(--streak); }
+.rain-word.golden { color: var(--streak); }
+.rain-power { margin-left: 4px; }
+.rain-frozen { position: absolute; top: 8px; right: 12px; padding: 2px 10px; border-radius: var(--radius-button); background: var(--cloud); color: var(--ink); font-weight: 700; }
 .rain-ground { position: absolute; bottom: 0; height: 4px; width: 100%; background: var(--error); }
 .reduced-motion .rain-word { transition: none; }
 

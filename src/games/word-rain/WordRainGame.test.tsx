@@ -11,20 +11,26 @@ function typeWord(word: string) {
   for (const ch of word) act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: ch })));
 }
 
-function renderGame(words: string[]) {
+function renderGame(
+  words: string[],
+  powerUpFor?: (word: string, spawnIndex: number) => 'freeze' | 'burst' | null,
+) {
   return render(
     <MemoryRouter>
       <SettingsProvider>
-        <ProgressProvider><WordRainGame words={words} /></ProgressProvider>
+        <ProgressProvider><WordRainGame words={words} powerUpFor={powerUpFor} /></ProgressProvider>
       </SettingsProvider>
     </MemoryRouter>,
   );
 }
 
+/** The HUD splits "★ {n} points" across nested spans; read the container. */
+function hudPointsText(): string {
+  return document.querySelector('.game-hud-points')?.textContent ?? '';
+}
+
 describe('constants', () => {
   it('the shared word bank provides the default pools (see word-banks.test.ts)', () => {
-    // Word rain now draws its pool from the tiered, progress-scaled bank;
-    // pool-content assertions live with the bank.
     expect(FALL_MS).toBeGreaterThan(0);
   });
 });
@@ -33,18 +39,33 @@ describe('WordRainGame', () => {
   beforeEach(() => { localStorage.clear(); vi.useFakeTimers(); });
   afterEach(() => vi.useRealTimers());
 
-  it('clears a typed word, scores it, and shows the next one', () => {
+  it('shows a falling word, catches it when typed, and banks points immediately', () => {
     renderGame(['cat', 'dog']);
+    act(() => { vi.advanceTimersByTime(100); }); // first drop spawns
     expect(screen.getByText('cat')).toBeInTheDocument();
     typeWord('cat');
-    expect(screen.getByText('dog')).toBeInTheDocument();
     expect(screen.getByText(/1 cleared/i)).toBeInTheDocument();
+    expect(hudPointsText()).toContain('10');
+    // Banked per word: the round is still running.
+    expect(JSON.parse(localStorage.getItem('keybo:progress') ?? '{}').points).toBe(10);
+  });
+
+  it('locks the typed word and shows per-character progress', () => {
+    renderGame(['cat', 'dog']);
+    act(() => { vi.advanceTimersByTime(100); });
+    typeWord('c');
+    const locked = document.querySelector('.rain-word.locked');
+    expect(locked).not.toBeNull();
+    expect(locked?.textContent).toBe('cat');
+    expect(locked?.querySelector('.char-done')?.textContent).toBe('c');
+    expect(locked?.querySelector('.char-current')?.textContent).toBe('a');
   });
 
   it('plays an error tone on a mistyped key (no more silent misses)', () => {
     const play = vi.spyOn(sfx, 'play').mockImplementation(() => {});
     try {
       renderGame(['cat']);
+      act(() => { vi.advanceTimersByTime(100); });
       act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'x' })));
       expect(play).toHaveBeenCalledWith('error');
     } finally {
@@ -52,25 +73,42 @@ describe('WordRainGame', () => {
     }
   });
 
-  it('ends gently after 3 missed words and awards points', () => {
-    renderGame(['cat', 'dog', 'fox', 'owl']);
-    // let four words hit the ground (don't type)
-    act(() => { vi.advanceTimersByTime(FALL_MS * 4 + 1000); });
-    expect(screen.getByText(/Round over/i)).toBeInTheDocument();
-    // The HUD also shows "★ 0 points" — scope to the summary.
-    const summary = within(screen.getByRole('status'));
-    expect(summary.getByText(/0 points/i)).toBeInTheDocument();
+  it('golden words carry power-ups: a freeze word holds the rain', () => {
+    renderGame(['cat', 'dog'], (w) => (w === 'cat' ? 'freeze' : null));
+    act(() => { vi.advanceTimersByTime(2300); }); // both drops spawned
+    const golden = document.querySelector('.rain-word.golden[data-power="freeze"]');
+    expect(golden?.textContent).toContain('cat');
+
+    typeWord('cat');
+    // HUD stat badge shows the freeze; the aria-hidden overlay also says it.
+    expect(document.querySelector('.game-hud-stat')?.textContent).toContain('frozen');
+    expect(screen.getByText(/Freeze!/i)).toBeInTheDocument(); // live region
+    // The held drop stays put while frozen.
+    const dogTop = () => document.querySelector('.rain-word:not(.golden)')?.getAttribute('style');
+    const held = dogTop();
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(dogTop()).toBe(held);
   });
 
-  it('awards 10 points per cleared word at round end', () => {
+  it('ends after three landed words and offers play again', () => {
     renderGame(['cat', 'dog', 'fox', 'owl']);
+    // Nothing typed: spawns land one by one until the third miss ends it.
+    act(() => { vi.advanceTimersByTime(FALL_MS * 3 + 10_000); });
+    expect(screen.getByRole('heading', { level: 2, name: /Round over/i })).toBeInTheDocument();
+    // The live region also has role="status" — scope to the summary card.
+    const summary = within(document.querySelector('section.summary') as HTMLElement);
+    expect(summary.getByText(/0 points/i)).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('keybo:progress') ?? '{}').points).toBe(0);
+
+    act(() => screen.getByRole('button', { name: /play again/i }).click());
+    expect(screen.getByText(/0 cleared/i)).toBeInTheDocument();
+    expect(document.querySelector('.rain-area')).not.toBeNull();
+  });
+
+  it('announces round events in the live region', () => {
+    renderGame(['cat']);
+    act(() => { vi.advanceTimersByTime(100); });
     typeWord('cat');
-    typeWord('dog');
-    act(() => { vi.advanceTimersByTime(FALL_MS * 4 + 1000); });
-    expect(screen.getByText(/Round over/i)).toBeInTheDocument();
-    // The HUD also shows "★ 20 points" — scope to the summary.
-    const summary = within(screen.getByRole('status'));
-    expect(summary.getByText(/20 points/i)).toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem('keybo:progress') ?? '{}').points).toBe(20);
+    expect(screen.getByText(/Caught cat/i)).toBeInTheDocument();
   });
 });

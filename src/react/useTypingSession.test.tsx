@@ -20,4 +20,16 @@ describe('useTypingSession', () => {
     // After unmount, the session is disposed; feeding it is a safe no-op.
     expect(() => act(() => result.current.session.handleKey('i'))).not.toThrow();
   });
+
+  it('recreates the session when the clock interval changes (full-config deps)', () => {
+    const { result, rerender } = renderHook(
+      ({ interval }: { interval: number }) => useTypingSession({ target: 'hi', clockIntervalMs: interval }),
+      { initialProps: { interval: 250 } },
+    );
+    const first = result.current.session;
+    act(() => first.handleKey('h'));
+    rerender({ interval: 500 });
+    expect(result.current.session).not.toBe(first); // fresh session, fresh clock
+    expect(result.current.snapshot.status).toBe('idle'); // new session starts idle
+  });
 });

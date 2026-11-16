@@ -1,5 +1,7 @@
 // src/games/types.ts
-export type GameTheme = 'tutorial' | 'playful' | 'racing';
+import type { Lesson } from '../curriculum/types';
+
+export type GameTheme = 'tutorial' | 'playful' | 'racing' | 'space' | 'carnival';
 
 export interface GameMeta {
   id: string;
@@ -8,5 +10,5 @@ export interface GameMeta {
   /** CSS-variable accent from the design tokens, e.g. 'var(--brand)'. */
   accent: string;
   /** Lesson id whose completion unlocks this game; null = always unlocked. */
-  unlocksAfterLesson: string | null;
+  unlocksAfterLesson: Lesson['id'] | null;
 }

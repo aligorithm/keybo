@@ -16,3 +16,6 @@ export function isGameUnlocked(id: string, completedLessonIds: string[]): boolea
   if (!meta) return false;
   return meta.unlocksAfterLesson === null || completedLessonIds.includes(meta.unlocksAfterLesson);
 }
+
+/** Every registry id must map to a component in App's GAME_COMPONENTS. */
+export type GameId = (typeof GAME_META)[number]['id'];

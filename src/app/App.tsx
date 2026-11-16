@@ -1,4 +1,5 @@
 // src/app/App.tsx
+import type { ComponentType } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { ProgressProvider, useProgress } from './progress-context';
 import { OnboardingScreen } from './OnboardingScreen';
@@ -10,6 +11,16 @@ import { getGameMeta, isGameUnlocked } from '../games/registry';
 import { FingerDrillsGame } from '../games/finger-drills/FingerDrillsGame';
 import { WordRainGame } from '../games/word-rain/WordRainGame';
 import { SpeedRaceGame } from '../games/speed-race/SpeedRaceGame';
+
+// 3D games (meteor-defense, balloon-pop, road-rally) will be lazy-loaded from
+// separate chunks here as they land, keeping three.js out of the core bundle.
+
+// Registry ids map to components here; a missing entry means a broken route.
+const GAME_COMPONENTS: Record<string, ComponentType> = {
+  'finger-drills': FingerDrillsGame,
+  'word-rain': WordRainGame,
+  'speed-race': SpeedRaceGame,
+};
 
 function Root() {
   const { progress } = useProgress();
@@ -29,12 +40,10 @@ function GameRoute() {
   const { id = '' } = useParams();
   const { progress } = useProgress();
   const meta = getGameMeta(id);
-  if (!meta || !isGameUnlocked(id, progress.completedLessonIds)) {
+  const Component = meta ? GAME_COMPONENTS[id] : undefined;
+  if (!meta || !Component || !isGameUnlocked(id, progress.completedLessonIds)) {
     return <Navigate to="/games" replace />;
   }
-  const Component = meta.id === 'finger-drills' ? FingerDrillsGame
-    : meta.id === 'word-rain' ? WordRainGame
-    : SpeedRaceGame;
   return <Component key={id} />;
 }
 

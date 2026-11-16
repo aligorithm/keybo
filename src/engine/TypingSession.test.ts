@@ -75,4 +75,40 @@ describe('TypingSession', () => {
     vi.advanceTimersByTime(5000);
     expect(s.getSnapshot().elapsedMs).toBe(before); // no more ticking
   });
+
+  it('ignores keys after dispose: no clock restarts (hardened dispose guard)', () => {
+    const s = new TypingSession({ target: 'ab' });
+    s.dispose();
+    expect(() => s.handleKey('a')).not.toThrow();
+    vi.advanceTimersByTime(5000);
+    expect(s.getSnapshot().status).toBe('idle'); // clock never started
+    expect(s.getSnapshot().elapsedMs).toBe(0);
+  });
+
+  it('ignores non-single-character input', () => {
+    const s = new TypingSession({ target: 'ab' });
+    s.handleKey('ab'); // multi-char: ignored by the normalizer contract
+    s.handleKey('');   // empty: ignored
+    expect(s.getSnapshot().totalAttempts).toBe(0);
+    expect(s.getSnapshot().status).toBe('idle');
+  });
+
+  it('stops notifying an unsubscribed listener', () => {
+    const s = new TypingSession({ target: 'ab' });
+    let calls = 0;
+    const unsub = s.subscribe(() => calls++);
+    s.handleKey('a');
+    const afterKey = calls;
+    unsub();
+    s.handleKey('b');
+    expect(calls).toBe(afterKey); // the removed listener heard nothing more
+  });
+
+  it('publishes frozen snapshots (read-only contract)', () => {
+    const s = new TypingSession({ target: 'ab' });
+    s.handleKey('a');
+    const snap = s.getSnapshot() as { cursor: number };
+    expect(() => { snap.cursor = 9; }).toThrow(TypeError);
+    expect(() => { (s.getSnapshot().keyStats as Record<string, unknown>).a = {}; }).toThrow(TypeError);
+  });
 });

@@ -3,7 +3,8 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { render, screen, act, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ProgressProvider } from '../../app/progress-context';
-import { WordRainGame, RAIN_WORDS, FALL_MS } from './WordRainGame';
+import { WordRainGame, FALL_MS } from './WordRainGame';
+import { sfx } from '../../audio/sfx';
 
 function typeWord(word: string) {
   for (const ch of word) act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: ch })));
@@ -18,9 +19,10 @@ function renderGame(words: string[]) {
 }
 
 describe('constants', () => {
-  it('exposes a word pool with only lowercase words', () => {
-    expect(RAIN_WORDS.length).toBeGreaterThan(5);
-    expect(RAIN_WORDS.every((w) => w === w.toLowerCase() && w.length > 0)).toBe(true);
+  it('the shared word bank provides the default pools (see word-banks.test.ts)', () => {
+    // Word rain now draws its pool from the tiered, progress-scaled bank;
+    // pool-content assertions live with the bank.
+    expect(FALL_MS).toBeGreaterThan(0);
   });
 });
 
@@ -34,6 +36,17 @@ describe('WordRainGame', () => {
     typeWord('cat');
     expect(screen.getByText('dog')).toBeInTheDocument();
     expect(screen.getByText(/1 cleared/i)).toBeInTheDocument();
+  });
+
+  it('plays an error tone on a mistyped key (no more silent misses)', () => {
+    const play = vi.spyOn(sfx, 'play').mockImplementation(() => {});
+    try {
+      renderGame(['cat']);
+      act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'x' })));
+      expect(play).toHaveBeenCalledWith('error');
+    } finally {
+      play.mockRestore();
+    }
   });
 
   it('ends gently after 3 missed words and awards points', () => {

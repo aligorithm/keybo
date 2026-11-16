@@ -3,21 +3,28 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTypingSession } from '../../react/useTypingSession';
 import { useKeystrokeCapture } from '../../react/useKeystrokeCapture';
+import { useOnceOnComplete } from '../../react/useOnceOnComplete';
 import { useProgress } from '../../app/progress-context';
 import { useSettings } from '../../a11y/useSettings';
+import { wordsForTier, tierForLessons } from '../shared/word-banks';
 import { GameHud } from '../shared/GameHud';
 import { sfx } from '../../audio/sfx';
 
-export const RAIN_WORDS = ['cat', 'dog', 'fox', 'owl', 'sun', 'map', 'key', 'jet', 'box', 'pen'];
 export const FALL_MS = 9000;
 const MAX_MISSES = 3;
 const TICK_MS = 100;
+const POOL_SIZE = 12;
 
 export function WordRainGame({ words = undefined }: { words?: string[] }) {
-  const pool = words ?? RAIN_WORDS;
   const navigate = useNavigate();
-  const { addPoints } = useProgress();
+  const { progress, addPoints } = useProgress();
   const { settings } = useSettings();
+
+  // Roll the pool ONCE (lazy init) — the tier follows lesson progress, and
+  // re-rolling in the render body would swap live words on any re-render.
+  const [pool] = useState(
+    () => words ?? wordsForTier(tierForLessons(progress.completedLessonIds), POOL_SIZE),
+  );
 
   const [queueIndex, setQueueIndex] = useState(0);
   const [cleared, setCleared] = useState(0);
@@ -124,16 +131,19 @@ function FallingWord({ word, onCleared }: { word: string; onCleared: () => void 
   const onChar = useCallback((c: string) => session.handleKey(c), [session]);
   useKeystrokeCapture(onChar, snapshot.status !== 'complete');
 
-  // Fire the completion callback exactly once per mounted word.
-  const doneRef = useRef(false);
+  // Wrong-key feedback: a quiet game hides mistakes. The seq guard keeps a
+  // single error tone per press even while the clock re-renders snapshots.
+  const lastSeq = useRef(0);
   useEffect(() => {
-    if (snapshot.status === 'complete' && !doneRef.current) {
-      doneRef.current = true;
-      onCleared();
-    } else if (snapshot.status !== 'complete') {
-      doneRef.current = false;
+    const lk = snapshot.lastKey;
+    if (lk && lk.seq !== lastSeq.current) {
+      lastSeq.current = lk.seq;
+      if (!lk.correct) sfx.play('error');
     }
-  }, [snapshot.status, onCleared]);
+  }, [snapshot.lastKey]);
+
+  // Fire the completion callback exactly once per mounted word.
+  useOnceOnComplete(snapshot.status === 'complete', onCleared);
 
   return null; // visual is rendered by the parent; this child only owns the session
 }

@@ -16,6 +16,7 @@ export class TypingSession {
   private lastKey: LastKey | null = null;
   private seq = 0;
   private clockHandle: ReturnType<typeof setInterval> | null = null;
+  private disposed = false;
   private readonly listeners = new Set<() => void>();
   private cachedSnapshot: SessionSnapshot;
 
@@ -37,6 +38,7 @@ export class TypingSession {
 
   /** Feed one normalized character to the session. */
   handleKey(char: string): void {
+    if (this.disposed) return; // disposed sessions stay inert — no clock leaks
     if (this.status === 'complete') return;
     if (char.length !== 1) return;
     if (this.cursor >= this.target.length) return;
@@ -62,6 +64,7 @@ export class TypingSession {
 
   /** Release the clock timer and drop subscribers. Call on unmount. */
   dispose(): void {
+    this.disposed = true;
     this.stopClock();
     this.listeners.clear();
   }
@@ -97,17 +100,19 @@ export class TypingSession {
   }
 
   private buildSnapshot(): SessionSnapshot {
-    return {
+    // Snapshots are read-only: recordAttempt always allocates a fresh
+    // keyStats map, so freezing the published one can never break the engine.
+    return Object.freeze({
       target: this.target,
       cursor: this.cursor,
       correctChars: this.correctChars,
       totalAttempts: this.totalAttempts,
-      keyStats: this.keyStats,
+      keyStats: Object.freeze(this.keyStats),
       elapsedMs: this.elapsedMs,
       wpm: computeWPM(this.correctChars, this.elapsedMs),
       accuracy: computeAccuracy(this.correctChars, this.totalAttempts),
       status: this.status,
       lastKey: this.lastKey,
-    };
+    });
   }
 }

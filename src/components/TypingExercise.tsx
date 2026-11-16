@@ -1,7 +1,8 @@
 // src/components/TypingExercise.tsx
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback } from 'react';
 import { useTypingSession } from '../react/useTypingSession';
 import { useKeystrokeCapture } from '../react/useKeystrokeCapture';
+import { useOnceOnComplete } from '../react/useOnceOnComplete';
 import { Keyboard } from './Keyboard';
 import { FingerHint } from './FingerHint';
 import type { SessionSnapshot } from '../engine/types';
@@ -18,17 +19,7 @@ export function TypingExercise({ target, onComplete, showFingerHint = false }: T
   useKeystrokeCapture(onChar, snapshot.status !== 'complete');
 
   // Fire onComplete exactly once per completion; reset when a new target resets to idle.
-  const calledRef = useRef(false);
-  useEffect(() => {
-    if (snapshot.status === 'complete') {
-      if (!calledRef.current) {
-        calledRef.current = true;
-        onComplete?.(snapshot);
-      }
-    } else {
-      calledRef.current = false;
-    }
-  }, [snapshot, onComplete]);
+  useOnceOnComplete(snapshot.status === 'complete', () => onComplete?.(snapshot));
 
   const activeChar = snapshot.status === 'complete' ? null : target[snapshot.cursor] ?? null;
 

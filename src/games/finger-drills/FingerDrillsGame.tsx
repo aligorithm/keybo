@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTypingSession } from '../../react/useTypingSession';
 import { useKeystrokeCapture } from '../../react/useKeystrokeCapture';
+import { useOnceOnComplete } from '../../react/useOnceOnComplete';
 import { Keyboard } from '../../components/Keyboard';
 import { FingerHint } from '../../components/FingerHint';
 import { KEYBOARD_ROWS } from '../../components/keyboard-layout';
@@ -105,13 +106,7 @@ function Target({ char, onDone }: { char: string; onDone: (attempts: number) => 
     }
   }, [snapshot.lastKey]);
 
-  const doneRef = useRef(false);
-  useEffect(() => {
-    if (snapshot.status === 'complete' && !doneRef.current) {
-      doneRef.current = true;
-      onDone(snapshot.totalAttempts);
-    }
-  }, [snapshot.status, snapshot.totalAttempts, onDone]);
+  useOnceOnComplete(snapshot.status === 'complete', () => onDone(snapshot.totalAttempts));
 
   return (
     <div className="exercise">

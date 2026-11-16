@@ -18,6 +18,7 @@ export interface LastKey {
 }
 
 export interface SessionSnapshot {
+  /** Read-only: published snapshots are frozen (shallowly, including keyStats). */
   target: string;
   cursor: number;            // index of the next expected character
   correctChars: number;

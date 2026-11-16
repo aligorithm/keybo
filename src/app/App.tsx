@@ -21,6 +21,9 @@ const MeteorDefenseGame = lazy(
 const BalloonPopGame = lazy(
   () => import('../games/balloon-pop/BalloonPopGame').then((m) => ({ default: m.BalloonPopGame })),
 );
+const RoadRallyGame = lazy(
+  () => import('../games/road-rally/RoadRallyGame').then((m) => ({ default: m.RoadRallyGame })),
+);
 
 // Registry ids map to components here; a missing entry means a broken route.
 const GAME_COMPONENTS: Record<string, ComponentType> = {
@@ -28,6 +31,7 @@ const GAME_COMPONENTS: Record<string, ComponentType> = {
   'word-rain': WordRainGame,
   'speed-race': SpeedRaceGame,
   'balloon-pop': BalloonPopGame,
+  'road-rally': RoadRallyGame,
   'meteor-defense': MeteorDefenseGame,
 };
 

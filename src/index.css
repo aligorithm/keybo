@@ -153,6 +153,13 @@ h1 { font-weight: 600; }
 .meter-fill { display: block; height: 100%; background: var(--error); }
 .summary-actions { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
 
+/* Road rally */
+.rally-stage {
+  position: relative; height: 380px; border-radius: var(--radius-card);
+  overflow: hidden; margin: 12px 0; background: #9fd0e8; border: 2px solid #7db6d4;
+}
+.rally-stage canvas { width: 100%; height: 100%; display: block; }
+
 /* Balloon pop */
 .balloon-stage {
   position: relative; height: 380px; border-radius: var(--radius-card);

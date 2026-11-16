@@ -6,6 +6,7 @@ export const GAME_META: GameMeta[] = [
   { id: 'word-rain', name: 'Word rain', theme: 'playful', accent: 'var(--streak)', unlocksAfterLesson: 'home' },
   { id: 'speed-race', name: 'Speed race', theme: 'racing', accent: 'var(--robot)', unlocksAfterLesson: 'top' },
   { id: 'balloon-pop', name: 'Balloon pop', theme: 'playful', accent: 'var(--brand)', unlocksAfterLesson: 'capitals' },
+  { id: 'road-rally', name: 'Road rally', theme: 'racing', accent: 'var(--robot)', unlocksAfterLesson: 'common-words' },
   { id: 'meteor-defense', name: 'Meteor defense', theme: 'space', accent: 'var(--space)', unlocksAfterLesson: 'full-alphabet' },
 ];
 

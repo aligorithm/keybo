@@ -12,9 +12,11 @@ import { GamesScreen } from './GamesScreen';
 import { getGameMeta, isGameUnlocked } from '../games/registry';
 import { FingerDrillsGame } from '../games/finger-drills/FingerDrillsGame';
 import { WordRainGame } from '../games/word-rain/WordRainGame';
-import { SpeedRaceGame } from '../games/speed-race/SpeedRaceGame';
 
 // The 3D games pull in three.js; lazy chunks keep the core bundle small.
+const SpeedRaceGame = lazy(
+  () => import('../games/speed-race/SpeedRaceGame').then((m) => ({ default: m.SpeedRaceGame })),
+);
 const MeteorDefenseGame = lazy(
   () => import('../games/meteor-defense/MeteorDefenseGame').then((m) => ({ default: m.MeteorDefenseGame })),
 );

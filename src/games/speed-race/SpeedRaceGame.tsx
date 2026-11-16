@@ -4,8 +4,11 @@ import { useNavigate } from 'react-router-dom';
 import { useTypingSession } from '../../react/useTypingSession';
 import { useKeystrokeCapture } from '../../react/useKeystrokeCapture';
 import { useProgress } from '../../app/progress-context';
+import { useSettings } from '../../a11y/useSettings';
+import { useGameLoop } from '../shared/useGameLoop';
 import { GameHud } from '../shared/GameHud';
 import { sfx } from '../../audio/sfx';
+import { RaceScene } from './scene';
 
 export const RACE_PASSAGE = 'the quick brown fox jumps over the lazy dog';
 const RIVAL_TICK_MS = 100;
@@ -16,6 +19,7 @@ const DEFAULT_RIVAL_WPM = 20;
 export function SpeedRaceGame({ rivalWpm }: { rivalWpm?: number }) {
   const navigate = useNavigate();
   const { progress, addPoints } = useProgress();
+  const { settings } = useSettings();
   const rival = rivalWpm ?? progress.baseline?.wpm ?? DEFAULT_RIVAL_WPM;
 
   const { session, snapshot } = useTypingSession({ target: RACE_PASSAGE });
@@ -25,6 +29,10 @@ export function SpeedRaceGame({ rivalWpm }: { rivalWpm?: number }) {
   const [rivalProgress, setRivalProgress] = useState(0); // 0..1
   const [outcome, setOutcome] = useState<'racing' | 'win' | 'lose'>('racing');
   const [points, setPoints] = useState(0);
+
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sceneRef = useRef<RaceScene | null>(null);
+  const [glAvailable, setGlAvailable] = useState(false);
 
   const rivalTotalMs = (RACE_PASSAGE.length / (rival * 5)) * 60_000;
   const youProgress = snapshot.cursor / RACE_PASSAGE.length;
@@ -44,6 +52,7 @@ export function SpeedRaceGame({ rivalWpm }: { rivalWpm?: number }) {
     setOutcome(won ? 'win' : 'lose');
     if (won) {
       addPoints(FINISH_POINTS + WIN_POINTS);
+      sceneRef.current?.celebrate();
       sfx.play('celebrate');
     } else {
       sfx.play('error');
@@ -91,20 +100,64 @@ export function SpeedRaceGame({ rivalWpm }: { rivalWpm?: number }) {
     }
   }, [snapshot.status, settle, addPoints]);
 
+  // Canvas + scene lifecycle. WebGL may be unavailable (jsdom, old browsers);
+  // the DOM fallback below renders the same race state without it.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    try {
+      const scene = new RaceScene(canvas, { reducedMotion: settings.reducedMotion });
+      sceneRef.current = scene;
+      const onResize = () => scene.resize(canvas.clientWidth, canvas.clientHeight);
+      window.addEventListener('resize', onResize);
+      onResize();
+      // Feature detection needs the mounted canvas; state is the only way to
+      // reflect the result in the render output (and gate the RAF loop, so
+      // nothing schedules requestAnimationFrame when there's no scene).
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setGlAvailable(true);
+      return () => {
+        window.removeEventListener('resize', onResize);
+        sceneRef.current = null;
+        scene.dispose();
+      };
+    } catch {
+      setGlAvailable(false);
+      return;
+    }
+  }, [settings.reducedMotion]);
+
+  // RAF render loop: the scene draws whatever the race state currently is.
+  // The sim itself (typing + the rival timer above) never runs in this loop.
+  const draw = useCallback((dtMs: number) => {
+    sceneRef.current?.render({ youProgress, rivalProgress }, dtMs);
+  }, [youProgress, rivalProgress]);
+  useGameLoop(draw, glAvailable);
+
   const stat = outcome === 'racing' ? `${Math.round(snapshot.wpm)} WPM` : outcome === 'win' ? 'Won' : 'Lost';
 
   return (
     <main className="practice">
       <GameHud title="Speed race" stat={stat} points={points} onExit={() => { void navigate('/games'); }} />
-      <div className="race-track">
-        <div className="race-lane">
-          <div className="race-label">You</div>
-          <div className="race-bar"><div className="race-fill" style={{ width: `${youProgress * 100}%` }} /></div>
-        </div>
-        <div className="race-lane">
-          <div className="race-label">Rival</div>
-          <div className="race-bar"><div className="race-fill rival" style={{ width: `${rivalProgress * 100}%` }} /></div>
-        </div>
+      <div
+        className="race-stage"
+        data-testid="race-stage"
+        role="img"
+        aria-label={`Speed race track. You are ${Math.round(youProgress * 100)} percent along, the rival is ${Math.round(rivalProgress * 100)} percent.`}
+      >
+        <canvas ref={canvasRef} aria-hidden="true" />
+        {!glAvailable && (
+          <div className="race-track" data-testid="race-fallback">
+            <div className="race-lane">
+              <div className="race-label">You</div>
+              <div className="race-bar"><div className="race-fill" style={{ width: `${youProgress * 100}%` }} /></div>
+            </div>
+            <div className="race-lane">
+              <div className="race-label">Rival</div>
+              <div className="race-bar"><div className="race-fill rival" style={{ width: `${rivalProgress * 100}%` }} /></div>
+            </div>
+          </div>
+        )}
       </div>
       <p className="prompt">
         {snapshot.target.split('').map((ch, i) => {

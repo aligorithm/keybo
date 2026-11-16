@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ProgressProvider } from './progress-context';
+import { SettingsProvider } from '../a11y/settings-context';
 import { LessonsScreen, isLessonUnlocked } from './LessonsScreen';
 import { LESSONS } from '../curriculum/lessons';
 
@@ -10,7 +11,9 @@ function renderWith(progressJson: string) {
   localStorage.setItem('keybo:progress', progressJson);
   return render(
     <MemoryRouter>
-      <ProgressProvider><LessonsScreen /></ProgressProvider>
+      <SettingsProvider>
+        <ProgressProvider><LessonsScreen /></ProgressProvider>
+      </SettingsProvider>
     </MemoryRouter>,
   );
 }

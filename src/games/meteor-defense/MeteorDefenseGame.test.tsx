@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { render, screen, act, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ProgressProvider } from '../../app/progress-context';
+import { SettingsProvider } from '../../a11y/settings-context';
 import { MeteorDefenseGame } from './MeteorDefenseGame';
 import { sfx } from '../../audio/sfx';
 
@@ -11,9 +12,11 @@ const TICK = 100; // fixed-tick mode: one sim step per 100ms, like the tests
 function renderGame(words: string[] = ['cat', 'dog', 'fox']) {
   return render(
     <MemoryRouter>
-      <ProgressProvider>
-        <MeteorDefenseGame words={words} fixedTickMs={TICK} />
-      </ProgressProvider>
+      <SettingsProvider>
+        <ProgressProvider>
+          <MeteorDefenseGame words={words} fixedTickMs={TICK} />
+        </ProgressProvider>
+      </SettingsProvider>
     </MemoryRouter>,
   );
 }

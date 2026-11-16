@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 import { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { ProgressProvider, useProgress } from './progress-context';
+import { SettingsProvider } from '../a11y/settings-context';
 import { OnboardingScreen } from './OnboardingScreen';
 import { LessonsScreen } from './LessonsScreen';
 import { LessonScreen } from './LessonScreen';
@@ -58,17 +59,19 @@ function GameRoute() {
 export function App() {
   return (
     <BrowserRouter>
-      <ProgressProvider>
-        <Routes>
-          <Route path="/" element={<Root />} />
-          <Route path="/lessons" element={<LessonsScreen />} />
-          <Route path="/lesson/:id" element={<LessonRoute />} />
-          <Route path="/practice" element={<PracticeScreen />} />
-          <Route path="/games" element={<GamesScreen />} />
-          <Route path="/game/:id" element={<GameRoute />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </ProgressProvider>
+      <SettingsProvider>
+        <ProgressProvider>
+          <Routes>
+            <Route path="/" element={<Root />} />
+            <Route path="/lessons" element={<LessonsScreen />} />
+            <Route path="/lesson/:id" element={<LessonRoute />} />
+            <Route path="/practice" element={<PracticeScreen />} />
+            <Route path="/games" element={<GamesScreen />} />
+            <Route path="/game/:id" element={<GameRoute />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </ProgressProvider>
+      </SettingsProvider>
     </BrowserRouter>
   );
 }

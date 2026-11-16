@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { render, screen, act, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ProgressProvider } from '../../app/progress-context';
+import { SettingsProvider } from '../../a11y/settings-context';
 import { WordRainGame, FALL_MS } from './WordRainGame';
 import { sfx } from '../../audio/sfx';
 
@@ -13,7 +14,9 @@ function typeWord(word: string) {
 function renderGame(words: string[]) {
   return render(
     <MemoryRouter>
-      <ProgressProvider><WordRainGame words={words} /></ProgressProvider>
+      <SettingsProvider>
+        <ProgressProvider><WordRainGame words={words} /></ProgressProvider>
+      </SettingsProvider>
     </MemoryRouter>,
   );
 }

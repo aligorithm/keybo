@@ -28,8 +28,8 @@ const LABEL_HEIGHT_PER_DIST = 0.104;
 const LABEL_MIN_HEIGHT = 1.5;
 const LABEL_ASPECT = 288 / 72; // label canvas is 288x72
 /** Rocks grow as they approach: an incoming meteor reads as a rising threat. */
-const ROCK_BASE_RADIUS = 0.75;
-const ROCK_GROWTH = 0.8; // +80% radius by the time it reaches the station
+const ROCK_BASE_RADIUS = 0.85;
+const ROCK_GROWTH = 0.9; // +90% radius by the time it reaches the station
 
 interface MeteorVisual {
   group: THREE.Group;
@@ -116,7 +116,9 @@ export class MeteorScene {
 
   /** Map a logic position to its 3D place: meteors converge toward the station. */
   private positionOf(at: MeteorPos, out: THREE.Vector3): THREE.Vector3 {
-    const converge = 1 - at.progress * 0.82;
+    // Partial convergence: lanes keep 60% of their spread mid-flight so the
+    // constant-size word labels don't stack on top of each other.
+    const converge = 1 - at.progress * 0.6;
     return out.set(at.lane * LANE_SPREAD * converge, 2.3 + 0.8 * at.progress, SPAWN_Z + (STATION_Z - SPAWN_Z) * at.progress);
   }
 
@@ -142,14 +144,16 @@ export class MeteorScene {
         v.lastTyped = isTarget ? frame.targetTyped : 0;
         this.drawLabel(v, isTarget ? frame.targetTyped : 0);
       }
-      // Rocks grow as they close in; the label rides above the grown rock.
+      // Rocks grow as they close in; the label floats just above the grown
+      // rock (its own half-height included, so the two never overlap).
+      const rockR = ROCK_BASE_RADIUS * (1 + m.progress * ROCK_GROWTH);
       v.rock.scale.setScalar(1 + m.progress * ROCK_GROWTH);
-      v.sprite.position.y = 0.95 + m.progress * 0.55;
       // Distance-compensated label: roughly constant on-screen size along
       // the whole flight path, slightly larger when it's the locked target.
       const dist = this.camera.position.distanceTo(pos);
       const h = Math.max(LABEL_MIN_HEIGHT, dist * LABEL_HEIGHT_PER_DIST) * (isTarget ? 1.15 : 1);
       v.sprite.scale.set(h * LABEL_ASPECT, h, 1);
+      v.sprite.position.y = rockR + h / 2 + 0.18;
     }
 
     for (const [id, v] of this.visuals) {

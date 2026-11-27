@@ -9,7 +9,7 @@ import { useNavigate } from 'react-router-dom';
 import { useKeystrokeCapture } from '../../react/useKeystrokeCapture';
 import { useProgress } from '../../app/progress-context';
 import { useSettings } from '../../a11y/useSettings';
-import { wordsForTier, tierForLessons } from '../shared/word-banks';
+import { wordsForTier, wordsInTier, tierForLessons, type WordTier } from '../shared/word-banks';
 import { GameHud } from '../shared/GameHud';
 import { sfx } from '../../audio/sfx';
 import {
@@ -26,6 +26,8 @@ const POOL_SIZE = 12;
 interface WordRainGameProps {
   /** Overrides the word pool (tests). */
   words?: string[];
+  /** Overrides the harder power-up pool (tests). */
+  powerWords?: string[];
   /** Fixed-interval ticking instead of the adaptive one (tests). */
   fixedTickMs?: number;
   /** Overrides power-up tagging (tests). */
@@ -37,7 +39,7 @@ export function columnX(column: number): number {
   return 10 + (column / (COLUMNS - 1)) * 80;
 }
 
-export function WordRainGame({ words = undefined, fixedTickMs = undefined, powerUpFor = undefined }: WordRainGameProps) {
+export function WordRainGame({ words = undefined, powerWords = undefined, fixedTickMs = undefined, powerUpFor = undefined }: WordRainGameProps) {
   const navigate = useNavigate();
   const { progress, addPoints } = useProgress();
   const { settings } = useSettings();
@@ -49,9 +51,13 @@ export function WordRainGame({ words = undefined, fixedTickMs = undefined, power
   // so quitting never forfeits earned words) and the screen-reader feed.
   const makeLogic = useCallback(() => {
     const tier = tierForLessons(progress.completedLessonIds);
+    // Power-ups cost a trickier word: they draw from the tier above (tier 3
+    // players get tier 3's longest — the bank has no higher tier).
+    const powerTier: WordTier = tier < 3 ? ((tier + 1) as WordTier) : 3;
     return new WordRainLogic(
       {
         words: words ?? wordsForTier(tier, POOL_SIZE),
+        powerWords: powerWords ?? [...wordsInTier(powerTier)].sort((a, b) => b.length - a.length),
         fallMs: FALL_MS,
         spawnMs: SPAWN_MS,
         powerUpFor,
@@ -87,7 +93,7 @@ export function WordRainGame({ words = undefined, fixedTickMs = undefined, power
         }
       },
     );
-  }, [progress.completedLessonIds, addPoints, words, powerUpFor]);
+  }, [progress.completedLessonIds, addPoints, words, powerWords, powerUpFor]);
 
   const [logic, setLogic] = useState(makeLogic);
   const snapshot = useSyncExternalStore(logic.subscribe, logic.getSnapshot);

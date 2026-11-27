@@ -7,7 +7,8 @@ const FAST = { fallMs: 1000, spawnMs: 100 };
 function makeLogic(
   words: string[],
   opts: {
-    powerUpFor?: (word: string) => 'freeze' | 'burst' | null;
+    powerUpFor?: (word: string, spawnIndex: number) => 'freeze' | 'burst' | null;
+    powerWords?: string[];
     concurrencyFor?: (cleared: number) => number;
     fallMs?: number;
     spawnMs?: number;
@@ -23,6 +24,7 @@ function makeLogic(
       columnFor: (free) => free[0],
       concurrencyFor: opts.concurrencyFor,
       powerUpFor: opts.powerUpFor,
+      powerWords: opts.powerWords,
     },
     (e) => events.push(e),
   );
@@ -169,6 +171,31 @@ describe('power-ups', () => {
     expect(spawned).toBe(40);
     expect(events.filter((e) => e.type === 'cleared').length).toBe(40);
     expect(events.filter((e) => e.type === 'powerup').length).toBe(8);
+  });
+
+  it('power-up drops draw from the harder power-words pool; normal drops do not', () => {
+    const { logic } = makeLogic(['cat', 'dog'], {
+      powerWords: ['jungle', 'volcano'],
+      powerUpFor: (_w, i) => (i === 1 ? 'freeze' : null),
+    });
+    logic.tick(FAST.spawnMs); // spawn 0: normal
+    logic.tick(FAST.spawnMs); // spawn 1: power-up
+    const drops = logic.getSnapshot().drops;
+    expect(drops.map((d) => d.word)).toEqual(['cat', 'jungle']);
+    expect(drops[0].powerUp).toBeNull();
+    expect(drops[1].powerUp).toBe('freeze');
+  });
+
+  it('power words cycle independently of the main pool', () => {
+    const { logic } = makeLogic(['cat'], {
+      powerWords: ['jungle', 'volcano'],
+      powerUpFor: () => 'burst',
+      concurrencyFor: () => 4,
+    });
+    logic.tick(FAST.spawnMs);
+    logic.tick(FAST.spawnMs);
+    logic.tick(FAST.spawnMs);
+    expect(logic.getSnapshot().drops.map((d) => d.word)).toEqual(['jungle', 'volcano', 'jungle']);
   });
 });
 

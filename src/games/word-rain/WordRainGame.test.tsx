@@ -14,11 +14,12 @@ function typeWord(word: string) {
 function renderGame(
   words: string[],
   powerUpFor?: (word: string, spawnIndex: number) => 'freeze' | 'burst' | null,
+  powerWords?: string[],
 ) {
   return render(
     <MemoryRouter>
       <SettingsProvider>
-        <ProgressProvider><WordRainGame words={words} powerUpFor={powerUpFor} /></ProgressProvider>
+        <ProgressProvider><WordRainGame words={words} powerUpFor={powerUpFor} powerWords={powerWords} /></ProgressProvider>
       </SettingsProvider>
     </MemoryRouter>,
   );
@@ -74,7 +75,9 @@ describe('WordRainGame', () => {
   });
 
   it('golden words carry power-ups: a freeze word holds the rain', () => {
-    renderGame(['cat', 'dog'], (w) => (w === 'cat' ? 'freeze' : null));
+    // Power-up drops draw from the harder pool; pin it to 'cat' so the
+    // word-matching tagger and the assertions stay in sync.
+    renderGame(['cat', 'dog'], (w) => (w === 'cat' ? 'freeze' : null), ['cat']);
     act(() => { vi.advanceTimersByTime(2300); }); // both drops spawned
     const golden = document.querySelector('.rain-word.golden[data-power="freeze"]');
     expect(golden?.textContent).toContain('cat');
@@ -110,5 +113,13 @@ describe('WordRainGame', () => {
     act(() => { vi.advanceTimersByTime(100); });
     typeWord('cat');
     expect(screen.getByText(/Caught cat/i)).toBeInTheDocument();
+  });
+
+  it('power-up words come from the harder pool, not the regular rain', () => {
+    renderGame(['cat'], () => 'freeze', ['jungle']);
+    act(() => { vi.advanceTimersByTime(100); }); // first spawn is tagged
+    const golden = document.querySelector('.rain-word.golden[data-power="freeze"]');
+    expect(golden?.textContent).toContain('jungle');
+    expect(screen.queryByText('cat')).not.toBeInTheDocument();
   });
 });

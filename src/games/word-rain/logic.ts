@@ -20,6 +20,9 @@ export interface WordRainConfig {
   columnFor?: (free: number[]) => number;
   /** Tags spawned words with power-ups; default: gentle fixed cadence. */
   powerUpFor?: (word: string, spawnIndex: number) => 'freeze' | 'burst' | null;
+  /** Harder pool that power-up-tagged spawns draw from (earning a bonus
+   *  costs a trickier word than the regular rain). Cycled independently. */
+  powerWords?: string[];
 }
 
 export interface Drop {
@@ -96,6 +99,7 @@ export class WordRainLogic {
   private readonly concurrencyFor: (cleared: number) => number;
   private readonly columnFor: (free: number[]) => number;
   private readonly powerUpFor: (word: string, spawnIndex: number) => 'freeze' | 'burst' | null;
+  private readonly powerWords: string[];
 
   private status: 'playing' | 'over' = 'playing';
   private score = 0;
@@ -112,6 +116,7 @@ export class WordRainLogic {
 
   private nextId = 1;
   private wordIndex = 0;
+  private powerWordIndex = 0;
   private spawnCountdownMs = 0;
 
   private cachedSnapshot: WordRainSnapshot;
@@ -126,6 +131,7 @@ export class WordRainLogic {
     this.concurrencyFor = config.concurrencyFor ?? defaultConcurrency;
     this.columnFor = config.columnFor ?? ((free) => free[Math.floor(Math.random() * free.length)]);
     this.powerUpFor = config.powerUpFor ?? defaultPowerUpFor;
+    this.powerWords = config.powerWords ?? [];
     this.onEvent = onEvent;
     this.cachedSnapshot = this.buildSnapshot();
   }
@@ -234,7 +240,14 @@ export class WordRainLogic {
   }
 
   private spawn(): void {
-    const word = this.words[this.wordIndex % this.words.length];
+    let word = this.words[this.wordIndex % this.words.length];
+    const powerUp = this.powerUpFor(word, this.wordIndex);
+    if (powerUp && this.powerWords.length > 0) {
+      // Power-ups pull from the harder pool: a bonus should cost a
+      // trickier word than the regular rain.
+      word = this.powerWords[this.powerWordIndex % this.powerWords.length];
+      this.powerWordIndex += 1;
+    }
     const occupied = new Set(this.drops.map((d) => d.column));
     const free = [...Array(COLUMNS).keys()].filter((c) => !occupied.has(c));
     const column = free.length > 0 ? this.columnFor(free) : this.wordIndex % COLUMNS;
@@ -243,7 +256,7 @@ export class WordRainLogic {
       word,
       column,
       progress: 0,
-      powerUp: this.powerUpFor(word, this.wordIndex),
+      powerUp,
     }];
     this.wordIndex += 1;
   }

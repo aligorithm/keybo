@@ -15,14 +15,25 @@ export interface SceneFrame {
   shields: number;
 }
 
-const SPAWN_Z = -46;
+const SPAWN_Z = -34;
 const STATION_Z = -2;
-const LANE_SPREAD = 7;
+const LANE_SPREAD = 6;
 const MAX_LASERS = 3;
 const MAX_BURSTS = 4;
 
+/** Label sprites keep a roughly constant on-screen size: world height per
+ *  unit of camera distance for ~10% of the stage height at 55° vfov
+ *  (0.10 * 2 * tan(27.5°)), with a floor so close-ups stay dramatic. */
+const LABEL_HEIGHT_PER_DIST = 0.104;
+const LABEL_MIN_HEIGHT = 1.5;
+const LABEL_ASPECT = 288 / 72; // label canvas is 288x72
+/** Rocks grow as they approach: an incoming meteor reads as a rising threat. */
+const ROCK_BASE_RADIUS = 0.75;
+const ROCK_GROWTH = 0.8; // +80% radius by the time it reaches the station
+
 interface MeteorVisual {
   group: THREE.Group;
+  rock: THREE.Mesh;
   sprite: THREE.Sprite;
   texture: THREE.CanvasTexture;
   label: HTMLCanvasElement;
@@ -54,11 +65,11 @@ export class MeteorScene {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio ?? 1, 2));
 
     this.scene.background = new THREE.Color(0x0a0f1e);
-    this.scene.fog = new THREE.Fog(0x0a0f1e, 34, 92);
+    this.scene.fog = new THREE.Fog(0x0a0f1e, 24, 70);
 
-    this.camera = new THREE.PerspectiveCamera(60, 1, 0.1, 200);
-    this.camera.position.set(0, 3.4, 9);
-    this.camera.lookAt(0, 2.4, -14);
+    this.camera = new THREE.PerspectiveCamera(55, 1, 0.1, 200);
+    this.camera.position.set(0, 3.6, 9);
+    this.camera.lookAt(0, 2.3, -14);
 
     this.scene.add(new THREE.AmbientLight(0x8899bb, 0.7));
     const key = new THREE.DirectionalLight(0xffffff, 1.1);
@@ -131,8 +142,14 @@ export class MeteorScene {
         v.lastTyped = isTarget ? frame.targetTyped : 0;
         this.drawLabel(v, isTarget ? frame.targetTyped : 0);
       }
-      // The locked meteor's label faces the camera and scales up slightly.
-      v.sprite.scale.set(isTarget ? 2.6 : 2.1, isTarget ? 0.65 : 0.52, 1);
+      // Rocks grow as they close in; the label rides above the grown rock.
+      v.rock.scale.setScalar(1 + m.progress * ROCK_GROWTH);
+      v.sprite.position.y = 0.95 + m.progress * 0.55;
+      // Distance-compensated label: roughly constant on-screen size along
+      // the whole flight path, slightly larger when it's the locked target.
+      const dist = this.camera.position.distanceTo(pos);
+      const h = Math.max(LABEL_MIN_HEIGHT, dist * LABEL_HEIGHT_PER_DIST) * (isTarget ? 1.15 : 1);
+      v.sprite.scale.set(h * LABEL_ASPECT, h, 1);
     }
 
     for (const [id, v] of this.visuals) {
@@ -141,12 +158,13 @@ export class MeteorScene {
       }
     }
 
-    // Target ring follows the locked meteor.
+    // Target ring follows the locked meteor and grows with the rock.
     const target = frame.meteors.find((m) => m.id === frame.targetId);
     if (target) {
       this.targetRing.visible = true;
       this.positionOf(target, pos);
       this.targetRing.position.copy(pos);
+      this.targetRing.scale.setScalar(1 + target.progress * ROCK_GROWTH);
       if (!this.reducedMotion) this.targetRing.rotation.z += dtMs * 0.004;
     } else {
       this.targetRing.visible = false;
@@ -283,21 +301,21 @@ export class MeteorScene {
     const group = new THREE.Group();
     group.userData.id = m.id;
     const rock = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(0.55, 0),
+      new THREE.IcosahedronGeometry(ROCK_BASE_RADIUS, 0),
       new THREE.MeshStandardMaterial({
         color: 0x8a5a34, roughness: 0.9, emissive: 0xff7733, emissiveIntensity: 0.25,
       }),
     );
     const label = document.createElement('canvas');
-    label.width = 256;
-    label.height = 64;
+    label.width = 288;
+    label.height = 72;
     const texture = new THREE.CanvasTexture(label);
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
-    sprite.scale.set(2.1, 0.52, 1);
+    sprite.scale.set(LABEL_MIN_HEIGHT * LABEL_ASPECT, LABEL_MIN_HEIGHT, 1);
     sprite.position.y = 0.95;
     group.add(rock, sprite);
     this.scene.add(group);
-    const v: MeteorVisual = { group, sprite, texture, label, word: m.word, lastTyped: 0, isTarget: false };
+    const v: MeteorVisual = { group, rock, sprite, texture, label, word: m.word, lastTyped: 0, isTarget: false };
     this.visuals.set(m.id, v);
     this.drawLabel(v, 0);
     return v;
@@ -318,7 +336,7 @@ export class MeteorScene {
     const ctx = v.label.getContext('2d');
     if (!ctx) return;
     ctx.clearRect(0, 0, v.label.width, v.label.height);
-    ctx.font = '700 34px ui-monospace, Menlo, monospace';
+    ctx.font = '700 40px ui-monospace, Menlo, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const cx = v.label.width / 2;

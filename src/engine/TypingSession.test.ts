@@ -104,6 +104,42 @@ describe('TypingSession', () => {
     expect(calls).toBe(afterKey); // the removed listener heard nothing more
   });
 
+  it('pause() freezes the clock and resume() continues without the gap', () => {
+    const s = new TypingSession({ target: 'hi', clockIntervalMs: 100 });
+    s.handleKey('h'); // starts the clock
+    vi.advanceTimersByTime(300);
+    s.pause();
+    const frozen = s.getSnapshot().elapsedMs;
+    vi.advanceTimersByTime(5000);
+    expect(s.getSnapshot().elapsedMs).toBe(frozen); // no ticking while paused
+    s.resume();
+    vi.advanceTimersByTime(200);
+    expect(s.getSnapshot().elapsedMs).toBeGreaterThanOrEqual(frozen + 200);
+    // The 5s paused gap is not counted.
+    expect(s.getSnapshot().elapsedMs).toBeLessThan(frozen + 2000);
+  });
+
+  it('pause()/resume() are safe no-ops on idle and completed sessions', () => {
+    const s = new TypingSession({ target: 'a' });
+    expect(() => { s.pause(); s.resume(); }).not.toThrow();
+    expect(s.getSnapshot().status).toBe('idle');
+    s.handleKey('a'); // completes
+    expect(() => { s.pause(); s.resume(); }).not.toThrow();
+    expect(s.getSnapshot().status).toBe('complete');
+  });
+
+  it('typing while paused restarts the clock (startClockIfNeeded path)', () => {
+    const s = new TypingSession({ target: 'ab', clockIntervalMs: 100 });
+    s.handleKey('a');
+    s.pause();
+    s.handleKey('b'); // completes; startClockIfNeeded re-arms startTime
+    expect(s.getSnapshot().status).toBe('complete');
+    vi.advanceTimersByTime(5000);
+    const done = s.getSnapshot().elapsedMs;
+    vi.advanceTimersByTime(1000);
+    expect(s.getSnapshot().elapsedMs).toBe(done); // clock stopped at completion
+  });
+
   it('publishes frozen snapshots (read-only contract)', () => {
     const s = new TypingSession({ target: 'ab' });
     s.handleKey('a');

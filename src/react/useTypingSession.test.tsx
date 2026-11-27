@@ -1,4 +1,5 @@
 // src/react/useTypingSession.test.tsx
+import { StrictMode } from 'react';
 import { describe, it, expect } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useTypingSession } from './useTypingSession';
@@ -13,12 +14,24 @@ describe('useTypingSession', () => {
     expect(result.current.snapshot.status).toBe('running');
   });
 
-  it('disposes the session on unmount (no clock leak)', () => {
-    const { result, unmount } = renderHook(() => useTypingSession({ target: 'hi' }));
+  it('stays live under StrictMode: the dev double-effect must not kill the session', () => {
+    // StrictMode mounts → fake-unmounts → remounts effects. A terminal
+    // dispose() in the cleanup leaves the memoized session permanently inert
+    // (every typed key silently ignored) — this is the dev-mode input bug.
+    const { result } = renderHook(() => useTypingSession({ target: 'hi' }), { wrapper: StrictMode });
     act(() => result.current.session.handleKey('h'));
+    expect(result.current.snapshot.cursor).toBe(1);
+    expect(result.current.snapshot.status).toBe('running');
+  });
+
+  it('pauses the session on unmount instead of killing it (no clock leak)', () => {
+    const { result, unmount } = renderHook(() => useTypingSession({ target: 'hi' }));
+    const session = result.current.session;
+    act(() => session.handleKey('h'));
     unmount();
-    // After unmount, the session is disposed; feeding it is a safe no-op.
-    expect(() => act(() => result.current.session.handleKey('i'))).not.toThrow();
+    // Unmount pauses rather than disposes, so feeding the detached session is
+    // a safe no-throw — and its clock is stopped (asserted in engine tests).
+    expect(() => act(() => session.handleKey('i'))).not.toThrow();
   });
 
   it('recreates the session when the clock interval changes (full-config deps)', () => {

@@ -13,6 +13,8 @@ export class TypingSession {
   private status: SessionStatus = 'idle';
   private startTime: number | null = null;
   private elapsedMs = 0;
+  /** Elapsed time baked in by pause(); tick/stopClock add the live span on top. */
+  private bankedMs = 0;
   private lastKey: LastKey | null = null;
   private seq = 0;
   private clockHandle: ReturnType<typeof setInterval> | null = null;
@@ -62,11 +64,39 @@ export class TypingSession {
     this.notify();
   }
 
-  /** Release the clock timer and drop subscribers. Call on unmount. */
+  /** Release the clock timer and drop subscribers. Terminal — only for code
+   *  that truly owns the session's end of life (component cleanup must use
+   *  pause() instead: React StrictMode replays effects in dev, and a
+   *  disposed session can never type again). */
   dispose(): void {
     this.disposed = true;
     this.stopClock();
     this.listeners.clear();
+  }
+
+  /** Freeze the clock without ending the session. Idempotent; safe on an
+   *  idle or completed session. Elapsed time is baked in, so resume()
+   *  continues without counting the paused gap. */
+  pause(): void {
+    if (this.clockHandle !== null) {
+      clearInterval(this.clockHandle);
+      this.clockHandle = null;
+    }
+    if (this.status === 'running' && this.startTime !== null) {
+      this.bankedMs += Date.now() - this.startTime;
+      this.elapsedMs = this.bankedMs;
+      this.startTime = null;
+    }
+  }
+
+  /** Restart the clock after pause() if the session is mid-run. No-op on
+   *  idle, completed or disposed sessions. */
+  resume(): void {
+    if (this.disposed) return;
+    if (this.status === 'running' && this.startTime === null) {
+      this.startTime = Date.now();
+      this.clockHandle = setInterval(() => this.tick(), this.clockIntervalMs);
+    }
   }
 
   private startClockIfNeeded(): void {
@@ -79,14 +109,14 @@ export class TypingSession {
 
   private tick(): void {
     if (this.startTime !== null) {
-      this.elapsedMs = Date.now() - this.startTime;
+      this.elapsedMs = this.bankedMs + (Date.now() - this.startTime);
       this.notify();
     }
   }
 
   private stopClock(): void {
     if (this.startTime !== null) {
-      this.elapsedMs = Date.now() - this.startTime;
+      this.elapsedMs = this.bankedMs + (Date.now() - this.startTime);
     }
     if (this.clockHandle !== null) {
       clearInterval(this.clockHandle);

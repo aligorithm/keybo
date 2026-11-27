@@ -5,7 +5,7 @@ import { useKeystrokeCapture } from '../../react/useKeystrokeCapture';
 import { useGameLoop } from '../shared/useGameLoop';
 import { useProgress } from '../../app/progress-context';
 import { useSettings } from '../../a11y/useSettings';
-import { wordsForTier, tierForLessons } from '../shared/word-banks';
+import { gamePoolForTier, tierForLessons } from '../shared/word-banks';
 import { GameHud } from '../shared/GameHud';
 import { sfx } from '../../audio/sfx';
 import { BalloonPopLogic, type BalloonPopEvent, type Balloon } from './logic';
@@ -13,7 +13,6 @@ import { BalloonScene } from './scene';
 
 export const ROUND_MS = 60_000;
 const SPAWN_MS = 2000;
-const POOL_SIZE = 20;
 /** Reduced-motion mode ticks the sim in calm discrete steps. */
 const REDUCED_TICK_MS = 200;
 
@@ -45,7 +44,9 @@ export function BalloonPopGame({ words = undefined, fixedTickMs = undefined, rou
     const tier = tierForLessons(progress.completedLessonIds);
     return new BalloonPopLogic(
       {
-        words: words ?? wordsForTier(tier, POOL_SIZE),
+        // Length-sorted pool walked in order: words get longer as the round
+        // progresses, and 45+ entries means no repeats inside a round.
+        words: words ?? gamePoolForTier(tier),
         roundMs,
         riseMs: 8000,
         spawnMs: SPAWN_MS,

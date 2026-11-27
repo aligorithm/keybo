@@ -37,6 +37,15 @@ export function wordsForTier(tier: WordTier, count: number, rand: () => number =
   return out;
 }
 
+/** Pool for the timed round games (balloon pop): the current tier plus the
+ *  next one (tier 3 tops up with the tier below), sorted short → long.
+ *  Games that walk the pool in order get a within-round length ramp, and
+ *  ~45+ entries means a 60-second round never repeats a word. */
+export function gamePoolForTier(tier: WordTier): string[] {
+  const upper: WordTier = tier < 3 ? ((tier + 1) as WordTier) : 2;
+  return [...WORDS[tier], ...WORDS[upper]].sort((a, b) => a.length - b.length);
+}
+
 /** Difficulty tier from lesson progress: three lessons in gets tier 2,
  *  six in gets tier 3. Pure so screens can precompute it for display. */
 export function tierForLessons(completedLessonIds: string[]): WordTier {

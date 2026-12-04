@@ -44,9 +44,10 @@ export function BalloonPopGame({ words = undefined, fixedTickMs = undefined, rou
     const tier = tierForLessons(progress.completedLessonIds);
     return new BalloonPopLogic(
       {
-        // Length-sorted pool walked in order: words get longer as the round
-        // progresses, and 45+ entries means no repeats inside a round.
-        words: words ?? gamePoolForTier(tier),
+        // Length-ramped pool from this game's own word slice: words get
+        // longer as the round progresses and never repeat inside a round;
+        // a fresh shuffle each round keeps replays from feeling the same.
+        words: words ?? gamePoolForTier('balloon-pop', tier),
         roundMs,
         riseMs: 8000,
         spawnMs: SPAWN_MS,

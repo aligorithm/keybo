@@ -5,13 +5,12 @@ import { useKeystrokeCapture } from '../../react/useKeystrokeCapture';
 import { useGameLoop } from '../shared/useGameLoop';
 import { useProgress } from '../../app/progress-context';
 import { useSettings } from '../../a11y/useSettings';
-import { wordsForTier, tierForLessons } from '../shared/word-banks';
+import { gameWords, spaceWords, shuffle, tierForLessons } from '../shared/word-banks';
 import { GameHud } from '../shared/GameHud';
 import { sfx } from '../../audio/sfx';
 import { MeteorDefenseLogic, MAX_SHIELDS } from './logic';
 import { MeteorScene } from './scene';
 
-const POOL_SIZE = 20;
 /** Reduced-motion mode ticks the sim in calm discrete steps (like word rain). */
 const REDUCED_TICK_MS = 200;
 
@@ -41,7 +40,9 @@ export function MeteorDefenseGame({ words = undefined, fixedTickMs = undefined }
     const tier = tierForLessons(progress.completedLessonIds);
     return new MeteorDefenseLogic(
       {
-        words: words ?? wordsForTier(tier, POOL_SIZE),
+        // This game's own slice plus the space-themed pack, shuffled fresh
+        // every run so no two defenses deal the same sky.
+        words: words ?? shuffle([...gameWords('meteor-defense', tier), ...spaceWords()]),
         tier,
         fallTimeScale: settings.reducedMotion ? 1.4 : 1,
       },

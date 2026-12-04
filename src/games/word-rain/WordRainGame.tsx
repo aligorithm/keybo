@@ -9,7 +9,7 @@ import { useNavigate } from 'react-router-dom';
 import { useKeystrokeCapture } from '../../react/useKeystrokeCapture';
 import { useProgress } from '../../app/progress-context';
 import { useSettings } from '../../a11y/useSettings';
-import { wordsForTier, wordsInTier, tierForLessons, type WordTier } from '../shared/word-banks';
+import { roundPool, gameWords, shuffle, tierForLessons, type WordTier } from '../shared/word-banks';
 import { GameHud } from '../shared/GameHud';
 import { sfx } from '../../audio/sfx';
 import {
@@ -21,7 +21,6 @@ const SPAWN_MS = 2200;
 const TICK_MS = 100;
 /** Reduced motion ticks the fall in discrete steps — same math, fewer jumps. */
 const REDUCED_TICK_MS = 300;
-const POOL_SIZE = 12;
 
 interface WordRainGameProps {
   /** Overrides the word pool (tests). */
@@ -51,13 +50,14 @@ export function WordRainGame({ words = undefined, powerWords = undefined, fixedT
   // so quitting never forfeits earned words) and the screen-reader feed.
   const makeLogic = useCallback(() => {
     const tier = tierForLessons(progress.completedLessonIds);
-    // Power-ups cost a trickier word: they draw from the tier above (tier 3
-    // players get tier 3's longest — the bank has no higher tier).
+    // Power-ups cost a trickier word: they draw from this game's slice of
+    // the tier above (tier 3 players get tier 3's longest — the bank has no
+    // higher tier). Both pools are shuffled fresh every round.
     const powerTier: WordTier = tier < 3 ? ((tier + 1) as WordTier) : 3;
     return new WordRainLogic(
       {
-        words: words ?? wordsForTier(tier, POOL_SIZE),
-        powerWords: powerWords ?? [...wordsInTier(powerTier)].sort((a, b) => b.length - a.length),
+        words: words ?? roundPool('word-rain', tier),
+        powerWords: powerWords ?? shuffle(gameWords('word-rain', powerTier)).sort((a, b) => b.length - a.length),
         fallMs: FALL_MS,
         spawnMs: SPAWN_MS,
         powerUpFor,

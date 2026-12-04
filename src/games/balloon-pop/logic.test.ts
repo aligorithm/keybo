@@ -6,7 +6,11 @@ const FAST = { riseMs: 1000, spawnMs: 100, roundMs: 60_000 };
 
 function makeLogic(
   words: string[],
-  opts: { riseMs?: number; spawnMs?: number; roundMs?: number; concurrencyFor?: (popped: number) => number } = {},
+  opts: {
+    riseMs?: number; spawnMs?: number; roundMs?: number;
+    concurrencyFor?: (popped: number) => number;
+    goalPops?: number;
+  } = {},
 ) {
   const events: BalloonPopEvent[] = [];
   const logic = new BalloonPopLogic(
@@ -18,6 +22,7 @@ function makeLogic(
       minRiseMs: 400,
       concurrencyFor: opts.concurrencyFor,
       columnFor: (free) => free[0],
+      goalPops: opts.goalPops,
     },
     (e) => events.push(e),
   );
@@ -165,5 +170,32 @@ describe('round timer', () => {
       s.balloons[0].progress = 0.5;
     }).toThrow();
     expect(logic.getSnapshot().balloons[0].progress).toBe(before);
+  });
+});
+
+describe('level goal', () => {
+  it('reaching the pop goal wins the round before time runs out', () => {
+    const { logic, events } = makeLogic(['cat'], { goalPops: 2 });
+    logic.tick(100); // spawn
+    typeWord(logic, 'cat');
+    logic.tick(100); // next spawn
+    typeWord(logic, 'cat');
+    const s = logic.getSnapshot();
+    expect(s.status).toBe('won');
+    expect(s.popped).toBe(2);
+    expect(events.some((e) => e.type === 'won' && e.popped === 2)).toBe(true);
+    // The horn never sounds after a win; ticks and keys are ignored.
+    logic.tick(10_000);
+    typeWord(logic, 'cat');
+    expect(logic.getSnapshot().status).toBe('won');
+    expect(logic.getSnapshot().popped).toBe(2);
+  });
+
+  it('without a goal the round ends only on the clock (status over)', () => {
+    const { logic } = makeLogic(['cat']);
+    logic.tick(100);
+    typeWord(logic, 'cat');
+    logic.tick(FAST.roundMs + 1000);
+    expect(logic.getSnapshot().status).toBe('over');
   });
 });

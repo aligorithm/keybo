@@ -10,12 +10,21 @@ import { sfx } from '../../audio/sfx';
 const TICK = 100; // fixed-tick mode: one sim step per 100ms, like the tests
 const ROUND_MS = 30_000; // long enough that the timer never interferes
 
-function renderGame(words: string[] = ['cat', 'dog', 'fox']) {
+function renderGame(
+  words: string[] = ['cat', 'dog', 'fox'],
+  opts: { level?: number; goalPops?: number } = {},
+) {
   return render(
     <MemoryRouter>
       <SettingsProvider>
         <ProgressProvider>
-          <BalloonPopGame words={words} fixedTickMs={TICK} roundMs={ROUND_MS} />
+          <BalloonPopGame
+            words={words}
+            fixedTickMs={TICK}
+            roundMs={ROUND_MS}
+            level={opts.level}
+            goalPops={opts.goalPops}
+          />
         </ProgressProvider>
       </SettingsProvider>
     </MemoryRouter>,
@@ -53,7 +62,7 @@ describe('BalloonPopGame', () => {
       expect(screen.getByText('cat')).toBeInTheDocument();
 
       typeWord('cat');
-      expect(screen.getByText(/1 popped/i)).toBeInTheDocument();
+      expect(screen.getByText(/1\/8 popped/i)).toBeInTheDocument();
       // 3-letter word, first of the round: 10 points banked immediately.
       expect(hudPointsText()).toContain('10');
       expect(JSON.parse(localStorage.getItem('keybo:progress') ?? '{}').points).toBe(10);
@@ -81,7 +90,7 @@ describe('BalloonPopGame', () => {
     expect(screen.getByRole('button', { name: /play again/i })).toBeInTheDocument();
 
     act(() => screen.getByRole('button', { name: /play again/i }).click());
-    expect(screen.getByText(/0 popped/i)).toBeInTheDocument();
+    expect(screen.getByText(/0\/8 popped/i)).toBeInTheDocument();
     expect(document.querySelector('.balloon-stage')).not.toBeNull();
     // The fresh round starts unbanked.
     expect(hudPointsText()).toContain('0');
@@ -92,5 +101,25 @@ describe('BalloonPopGame', () => {
     act(() => { vi.advanceTimersByTime(400); });
     typeWord('cat');
     expect(screen.getByText(/Popped cat/i)).toBeInTheDocument();
+  });
+
+  it('winning the pop goal clears the level and unlocks the next', () => {
+    renderGame(['cat'], { level: 1, goalPops: 2 });
+    expect(screen.getByText(/Lv 1/)).toBeInTheDocument();
+    act(() => { vi.advanceTimersByTime(400); });
+    typeWord('cat');
+    act(() => { vi.advanceTimersByTime(2500); }); // level-1 spawn cadence ≈ 2.1s
+    typeWord('cat');
+    expect(screen.getByRole('heading', { level: 2, name: /Level 1 cleared/i })).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('keybo:progress') ?? '{}').levels?.['balloon-pop']).toBe(2);
+    expect(screen.getByRole('link', { name: /next level/i })).toHaveAttribute('href', '/game/balloon-pop?level=2');
+  });
+
+  it('running out of time short of the goal is a loss, not a clear', () => {
+    renderGame(['cat'], { level: 1, goalPops: 5 });
+    act(() => { vi.advanceTimersByTime(ROUND_MS + 1000); });
+    expect(screen.getByRole('heading', { level: 2, name: /time!|try again/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /next level/i })).not.toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('keybo:progress') ?? '{}').levels?.['balloon-pop']).toBeUndefined();
   });
 });

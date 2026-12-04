@@ -19,6 +19,8 @@ export interface BalloonPopConfig {
   spawnMs: number;
   /** How many balloons may share the sky at a given popped count. */
   concurrencyFor?: (popped: number) => number;
+  /** Pops needed to win the round before the horn; default: none. */
+  goalPops?: number;
   /** Picks a free column for a spawn; default: uniform random. */
   columnFor?: (free: number[]) => number;
 }
@@ -41,7 +43,7 @@ export interface TargetState {
 }
 
 export interface BalloonPopSnapshot {
-  status: 'playing' | 'over';
+  status: 'playing' | 'won' | 'over';
   score: number;
   popped: number;
   escaped: number;
@@ -50,6 +52,8 @@ export interface BalloonPopSnapshot {
   target: TargetState | null;
   balloons: readonly Balloon[];
   timeLeftMs: number;
+  /** Pops needed to win (null = play the clock). */
+  goalPops: number | null;
   wpm: number;
   accuracy: number;
   elapsedMs: number;
@@ -59,6 +63,7 @@ export type BalloonPopEvent =
   | { type: 'key'; correct: boolean }
   | { type: 'popped'; id: number; word: string; scoreGained: number; combo: number; firework: boolean }
   | { type: 'escaped'; word: string }
+  | { type: 'won'; score: number; popped: number; escaped: number }
   | { type: 'over'; score: number; popped: number; escaped: number };
 
 export const COLUMNS = 5;
@@ -95,8 +100,9 @@ export class BalloonPopLogic {
   private readonly spawnMs: number;
   private readonly concurrencyFor: (popped: number) => number;
   private readonly columnFor: (free: number[]) => number;
+  private readonly goalPops: number | null;
 
-  private status: 'playing' | 'over' = 'playing';
+  private status: 'playing' | 'won' | 'over' = 'playing';
   private score = 0;
   private popped = 0;
   private escaped = 0;
@@ -127,6 +133,7 @@ export class BalloonPopLogic {
     this.spawnMs = config.spawnMs;
     this.concurrencyFor = config.concurrencyFor ?? defaultConcurrency;
     this.columnFor = config.columnFor ?? ((free) => free[Math.floor(Math.random() * free.length)]);
+    this.goalPops = config.goalPops ?? null;
     this.onEvent = onEvent;
     this.cachedSnapshot = this.buildSnapshot();
   }
@@ -259,6 +266,11 @@ export class BalloonPopLogic {
       type: 'popped', id: t.id, word: t.word,
       scoreGained: gained, combo: this.combo, firework,
     });
+    // The level goal: pop enough before the horn and the round is won.
+    if (this.goalPops !== null && this.popped >= this.goalPops) {
+      this.status = 'won';
+      this.onEvent({ type: 'won', score: this.score, popped: this.popped, escaped: this.escaped });
+    }
   }
 
   private notify(): void {
@@ -278,6 +290,7 @@ export class BalloonPopLogic {
       target: this.target ? Object.freeze({ ...this.target }) : null,
       balloons: this.balloons.map((b) => Object.freeze({ ...b })),
       timeLeftMs: Math.max(0, this.roundMs - this.elapsedMs),
+      goalPops: this.goalPops,
       wpm: minutes > 0 ? this.correctChars / 5 / minutes : 0,
       accuracy: this.totalAttempts > 0 ? this.correctChars / this.totalAttempts : 1,
       elapsedMs: this.elapsedMs,

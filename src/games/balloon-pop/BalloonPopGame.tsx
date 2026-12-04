@@ -1,36 +1,46 @@
 // src/games/balloon-pop/BalloonPopGame.tsx
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useKeystrokeCapture } from '../../react/useKeystrokeCapture';
 import { useGameLoop } from '../shared/useGameLoop';
 import { useProgress } from '../../app/progress-context';
 import { useSettings } from '../../a11y/useSettings';
-import { gamePoolForTier, tierForLessons } from '../shared/word-banks';
+import { gamePoolForTier } from '../shared/word-banks';
 import { GameHud } from '../shared/GameHud';
 import { sfx } from '../../audio/sfx';
 import { BalloonPopLogic, type BalloonPopEvent, type Balloon } from './logic';
 import { BalloonScene } from './scene';
+import { balloonLevel, MAX_LEVEL } from './levels';
 
 export const ROUND_MS = 60_000;
-const SPAWN_MS = 2000;
 /** Reduced-motion mode ticks the sim in calm discrete steps. */
 const REDUCED_TICK_MS = 200;
 
 interface BalloonPopGameProps {
-  /** Ladder rung (route-supplied); unused until levels land for this game. */
+  /** Ladder rung 1..10; defaults to the highest unlocked level. */
   level?: number;
   /** Overrides the word pool (tests). */
   words?: string[];
+  /** Overrides the level's pop goal (tests). */
+  goalPops?: number;
   /** Fixed-interval sim ticking instead of RAF (reduced motion and tests). */
   fixedTickMs?: number;
   /** Round length override (tests). */
   roundMs?: number;
 }
 
-export function BalloonPopGame({ words = undefined, fixedTickMs = undefined, roundMs = ROUND_MS }: BalloonPopGameProps) {
+export function BalloonPopGame({
+  level = undefined,
+  words = undefined,
+  goalPops = undefined,
+  fixedTickMs = undefined,
+  roundMs = ROUND_MS,
+}: BalloonPopGameProps) {
   const navigate = useNavigate();
-  const { progress, addPoints } = useProgress();
+  const { progress, addPoints, completeLevel } = useProgress();
   const { settings } = useSettings();
+  const lvl = level ?? progress.levels['balloon-pop'] ?? 1;
+  const tuning = balloonLevel(lvl);
 
   const [announce, setAnnounce] = useState('');
   const [banked, setBanked] = useState(0);
@@ -43,16 +53,16 @@ export function BalloonPopGame({ words = undefined, fixedTickMs = undefined, rou
   // banking (per pop, so quitting never forfeits earned words) and the
   // screen-reader announcements.
   const makeLogic = useCallback(() => {
-    const tier = tierForLessons(progress.completedLessonIds);
     return new BalloonPopLogic(
       {
-        // Length-ramped pool from this game's own word slice: words get
-        // longer as the round progresses and never repeat inside a round;
-        // a fresh shuffle each round keeps replays from feeling the same.
-        words: words ?? gamePoolForTier('balloon-pop', tier),
+        // Length-ramped pool from this game's own word slice at the level's
+        // tier: words get longer as the round progresses and never repeat
+        // inside a round; a fresh shuffle each round keeps replays varied.
+        words: words ?? gamePoolForTier('balloon-pop', tuning.tier),
         roundMs,
-        riseMs: 8000,
-        spawnMs: SPAWN_MS,
+        riseMs: tuning.riseMs,
+        spawnMs: tuning.spawnMs,
+        goalPops: goalPops ?? tuning.popGoal,
       },
       (e: BalloonPopEvent) => {
         switch (e.type) {
@@ -79,14 +89,20 @@ export function BalloonPopGame({ words = undefined, fixedTickMs = undefined, rou
             sfx.play('error');
             setAnnounce(`${e.word} floated away.`);
             break;
+          case 'won':
+            sfx.play('celebrate');
+            sceneRef.current?.firework();
+            completeLevel('balloon-pop', lvl);
+            setAnnounce(`Level ${lvl} cleared! ${e.popped} balloons popped, ${e.score} points.`);
+            break;
           case 'over':
             if (e.score > 0) sfx.play('celebrate');
-            setAnnounce(`Time! ${e.popped} balloons popped, ${e.score} points.`);
+            setAnnounce(`Time! ${e.popped} of ${goalPops ?? tuning.popGoal} balloons popped. ${e.score} points.`);
             break;
         }
       },
     );
-  }, [progress.completedLessonIds, addPoints, words, roundMs]);
+  }, [addPoints, completeLevel, words, roundMs, goalPops, tuning.tier, tuning.riseMs, tuning.spawnMs, tuning.popGoal, lvl]);
 
   // The lazy initializer runs once; makeLogic only touches refs inside event
   // callbacks fired after render, never during initialization.
@@ -150,7 +166,7 @@ export function BalloonPopGame({ words = undefined, fixedTickMs = undefined, rou
   };
 
   const stat = playing
-    ? `${Math.ceil(snapshot.timeLeftMs / 1000)}s · ×${snapshot.combo || 1} · ${snapshot.popped} popped · ${Math.round(snapshot.wpm)} wpm`
+    ? `Lv ${lvl} · ${Math.ceil(snapshot.timeLeftMs / 1000)}s · ${snapshot.popped}/${snapshot.goalPops ?? '–'} popped · ×${snapshot.combo || 1} · ${Math.round(snapshot.wpm)} wpm`
     : 'Over';
 
   // DOM fallback: the highest balloons first (they're the urgent ones).
@@ -196,16 +212,25 @@ export function BalloonPopGame({ words = undefined, fixedTickMs = undefined, rou
         </>
       ) : (
         <section className="summary" role="status">
-          <h2 className="done">{snapshot.popped > 0 ? 'Time! Nice popping!' : 'Time! Try again?'}</h2>
+          <h2 className="done">
+            {snapshot.status === 'won'
+              ? `Level ${lvl} cleared! 🎈`
+              : snapshot.popped > 0 ? 'Time! Nice popping!' : 'Time! Try again?'}
+          </h2>
           <p className="muted">
-            {snapshot.popped} balloons popped · {snapshot.escaped} floated away · best combo ×{snapshot.bestCombo}
+            {snapshot.popped}{snapshot.goalPops ? ` of ${snapshot.goalPops}` : ''} balloons popped · {snapshot.escaped} floated away · best combo ×{snapshot.bestCombo}
           </p>
           <p className="done">
             {Math.round(snapshot.wpm)} WPM · {Math.round(snapshot.accuracy * 100)}% accuracy
           </p>
           <p className="done">{banked} points</p>
           <div className="summary-actions">
-            <button className="btn" onClick={playAgain}>Play again</button>
+            {snapshot.status === 'won' && lvl < MAX_LEVEL && (
+              <Link className="btn" to={`/game/balloon-pop?level=${lvl + 1}`}>Next level</Link>
+            )}
+            <button className={snapshot.status === 'won' ? 'btn-link' : 'btn'} onClick={playAgain}>
+              {snapshot.status === 'won' ? 'Replay this level' : 'Play again'}
+            </button>
             <button className="btn-link" onClick={() => { void navigate('/games'); }}>Back to games</button>
           </div>
         </section>

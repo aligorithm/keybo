@@ -59,7 +59,9 @@ describe('GamesScreen', () => {
       bests: { 'word-rain': 40, 'speed-race': 100 },
     }));
     expect(screen.getByText(/best round 100/i)).toBeInTheDocument(); // header line
-    expect(screen.getByRole('link', { name: /^word rain play/i })).toHaveTextContent('best ★40');
+    const rainCard = screen.getAllByRole('link', { name: /word rain/i })
+      .find((l) => l.className.includes('lesson-btn'));
+    expect(rainCard).toHaveTextContent('best ★40');
     // Speed race is still locked: its best stays hidden.
     expect(screen.queryByText(/best ★100/i)).not.toBeInTheDocument();
   });

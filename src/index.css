@@ -160,6 +160,7 @@ h1 { font-weight: 600; }
 .summary-actions { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
 
 /* Game level picker (games hub) */
+.new-best { color: var(--streak); font-weight: 700; }
 .level-row { display: flex; align-items: center; gap: 6px; margin: 8px 0 2px; flex-wrap: wrap; }
 .level-dot {
   display: inline-flex; align-items: center; justify-content: center;

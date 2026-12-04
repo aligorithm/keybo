@@ -42,13 +42,15 @@ export function MeteorDefenseGame({
   fixedTickMs = undefined,
 }: MeteorDefenseGameProps) {
   const navigate = useNavigate();
-  const { progress, addPoints, completeLevel } = useProgress();
+  const { progress, addPoints, completeLevel, recordGameScore } = useProgress();
   const { settings } = useSettings();
   const lvl = level ?? progress.levels['meteor-defense'] ?? 1;
   const tuning = meteorLevel(lvl);
 
   const [announce, setAnnounce] = useState('');
   const [banked, setBanked] = useState(0);
+  // Best score when the round started — the summary compares against it.
+  const [bestAtStart, setBestAtStart] = useState(() => progress.bests['meteor-defense'] ?? 0);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<MeteorScene | null>(null);
@@ -118,17 +120,19 @@ export function MeteorDefenseGame({
             sfx.play('celebrate');
             sceneRef.current?.celebrate();
             completeLevel('meteor-defense', lvl);
+            recordGameScore('meteor-defense', e.score);
             setAnnounce(`Sector saved! ${e.destroyed} meteors blasted, ${e.score} points.`);
             break;
           case 'over':
             sfx.play('meltdown');
             sceneRef.current?.meltdown();
+            recordGameScore('meteor-defense', e.score);
             setAnnounce(`All shields down. Round over. ${e.destroyed} meteors blasted, ${e.score} points.`);
             break;
         }
       },
     );
-  }, [settings.reducedMotion, addPoints, completeLevel, words, powerWords, powerUpFor, wavesToWin, tuning.tier, tuning.fallScale, tuning.wavesToWin, lvl]);
+  }, [settings.reducedMotion, addPoints, completeLevel, recordGameScore, words, powerWords, powerUpFor, wavesToWin, tuning.tier, tuning.fallScale, tuning.wavesToWin, lvl]);
 
   // The lazy initializer pattern is idiomatic; makeLogic only touches refs
   // inside event callbacks fired after render, never during initialization.
@@ -190,6 +194,7 @@ export function MeteorDefenseGame({
 
   const playAgain = () => {
     setBanked(0);
+    setBestAtStart(progress.bests['meteor-defense'] ?? 0);
     setAnnounce('New round. Type the first letter of a word to lock on!');
     setLogic(makeLogic());
   };
@@ -257,6 +262,9 @@ export function MeteorDefenseGame({
             {Math.round(snapshot.wpm)} WPM · {Math.round(snapshot.accuracy * 100)}% accuracy
           </p>
           <p className="done">{banked} points</p>
+          {banked > bestAtStart && (
+            <p className="done new-best">New best! ★</p>
+          )}
           <div className="summary-actions">
             {snapshot.status === 'won' && lvl < MAX_LEVEL && (
               <Link className="btn" to={`/game/meteor-defense?level=${lvl + 1}`}>Next level</Link>

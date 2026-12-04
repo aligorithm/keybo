@@ -37,13 +37,15 @@ export function BalloonPopGame({
   roundMs = ROUND_MS,
 }: BalloonPopGameProps) {
   const navigate = useNavigate();
-  const { progress, addPoints, completeLevel } = useProgress();
+  const { progress, addPoints, completeLevel, recordGameScore } = useProgress();
   const { settings } = useSettings();
   const lvl = level ?? progress.levels['balloon-pop'] ?? 1;
   const tuning = balloonLevel(lvl);
 
   const [announce, setAnnounce] = useState('');
   const [banked, setBanked] = useState(0);
+  // Best score when the round started — the summary compares against it.
+  const [bestAtStart, setBestAtStart] = useState(() => progress.bests['balloon-pop'] ?? 0);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<BalloonScene | null>(null);
@@ -93,16 +95,18 @@ export function BalloonPopGame({
             sfx.play('celebrate');
             sceneRef.current?.firework();
             completeLevel('balloon-pop', lvl);
+            recordGameScore('balloon-pop', e.score);
             setAnnounce(`Level ${lvl} cleared! ${e.popped} balloons popped, ${e.score} points.`);
             break;
           case 'over':
             if (e.score > 0) sfx.play('celebrate');
+            recordGameScore('balloon-pop', e.score);
             setAnnounce(`Time! ${e.popped} of ${goalPops ?? tuning.popGoal} balloons popped. ${e.score} points.`);
             break;
         }
       },
     );
-  }, [addPoints, completeLevel, words, roundMs, goalPops, tuning.tier, tuning.riseMs, tuning.spawnMs, tuning.popGoal, lvl]);
+  }, [addPoints, completeLevel, recordGameScore, words, roundMs, goalPops, tuning.tier, tuning.riseMs, tuning.spawnMs, tuning.popGoal, lvl]);
 
   // The lazy initializer runs once; makeLogic only touches refs inside event
   // callbacks fired after render, never during initialization.
@@ -161,6 +165,7 @@ export function BalloonPopGame({
 
   const playAgain = () => {
     setBanked(0);
+    setBestAtStart(progress.bests['balloon-pop'] ?? 0);
     setAnnounce('New round. Type the first letter of a word to pop the balloon!');
     setLogic(makeLogic());
   };
@@ -224,6 +229,9 @@ export function BalloonPopGame({
             {Math.round(snapshot.wpm)} WPM · {Math.round(snapshot.accuracy * 100)}% accuracy
           </p>
           <p className="done">{banked} points</p>
+          {banked > bestAtStart && (
+            <p className="done new-best">New best! ★</p>
+          )}
           <div className="summary-actions">
             {snapshot.status === 'won' && lvl < MAX_LEVEL && (
               <Link className="btn" to={`/game/balloon-pop?level=${lvl + 1}`}>Next level</Link>

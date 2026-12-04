@@ -27,13 +27,15 @@ interface SpeedRaceGameProps {
 
 export function SpeedRaceGame({ rivalWpm = undefined, level = undefined, passage = undefined }: SpeedRaceGameProps) {
   const navigate = useNavigate();
-  const { progress, addPoints, completeLevel } = useProgress();
+  const { progress, addPoints, completeLevel, recordGameScore } = useProgress();
   const { settings } = useSettings();
   const lvl = level ?? progress.levels['speed-race'] ?? 1;
   const tuning = raceLevel(lvl);
   const rival = rivalWpm ?? tuning.rivalWpm;
   const drawn = useMemo(() => pickPassage(lvl), [lvl]);
   const text = passage ?? drawn;
+  // Best score when the race started — the summary compares against it.
+  const [bestAtStart] = useState(() => progress.bests['speed-race'] ?? 0);
 
   const { session, snapshot } = useTypingSession({ target: text });
   const onChar = useCallback((c: string) => session.handleKey(c), [session]);
@@ -72,12 +74,13 @@ export function SpeedRaceGame({ rivalWpm = undefined, level = undefined, passage
     if (won) {
       addPoints(FINISH_POINTS + WIN_POINTS);
       completeLevel('speed-race', lvl);
+      recordGameScore('speed-race', FINISH_POINTS + WIN_POINTS);
       sceneRef.current?.celebrate();
       sfx.play('celebrate');
     } else {
       sfx.play('error');
     }
-  }, [addPoints, completeLevel, lvl]);
+  }, [addPoints, completeLevel, recordGameScore, lvl]);
 
   // Rival timer + idle crawl. Like WordRain, positions advance in refs inside
   // the interval and plain values are flushed to state. When many ticks
@@ -120,8 +123,9 @@ export function SpeedRaceGame({ rivalWpm = undefined, level = undefined, passage
       finishAwardedRef.current = true;
       setPoints(FINISH_POINTS);
       addPoints(FINISH_POINTS);
+      recordGameScore('speed-race', FINISH_POINTS);
     }
-  }, [snapshot.status, settle, addPoints]);
+  }, [snapshot.status, settle, addPoints, recordGameScore]);
 
   // Canvas + scene lifecycle. WebGL may be unavailable (jsdom, old browsers);
   // the DOM fallback below renders the same race state without it.
@@ -197,6 +201,7 @@ export function SpeedRaceGame({ rivalWpm = undefined, level = undefined, passage
           <h2 className="done">{outcome === 'win' ? 'You win! 🏁' : 'Rival wins — try again!'}</h2>
           {outcome === 'win' && <p className="muted">Level {lvl} complete!</p>}
           <p className="done">{points} points</p>
+          {points > bestAtStart && <p className="done new-best">New best! ★</p>}
           <div className="summary-actions">
             {outcome === 'win' && lvl < MAX_LEVEL && (
               <Link className="btn" to={`/game/speed-race?level=${lvl + 1}`}>Next level</Link>

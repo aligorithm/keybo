@@ -89,7 +89,11 @@ describe('SpeedRaceGame', () => {
     expect(screen.getByText(/Lv 2/)).toBeInTheDocument();
     typeText(RACE_PASSAGE);
     expect(screen.getByText(/You win/i)).toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem('keybo:progress') ?? '{}').levels?.['speed-race']).toBe(3);
+    const stored = JSON.parse(localStorage.getItem('keybo:progress') ?? '{}');
+    expect(stored.levels?.['speed-race']).toBe(3);
+    // The 100-point win is recorded as the game's best round.
+    expect(stored.bests?.['speed-race']).toBe(100);
+    expect(screen.getByText(/New best/i)).toBeInTheDocument();
     // A beaten ladder rung offers the next one.
     expect(screen.getByRole('link', { name: /next level/i })).toHaveAttribute('href', '/game/speed-race?level=3');
   });

@@ -142,7 +142,11 @@ describe('WordRainGame', () => {
       typeWord('cat');
     }
     expect(screen.getByRole('heading', { level: 2, name: /Level 1 cleared/i })).toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem('keybo:progress') ?? '{}').levels?.['word-rain']).toBe(2);
+    const stored = JSON.parse(localStorage.getItem('keybo:progress') ?? '{}');
+    expect(stored.levels?.['word-rain']).toBe(2);
+    // The round score is recorded as the game's best.
+    expect(stored.bests?.['word-rain']).toBe(60);
+    expect(screen.getByText(/New best/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /next level/i })).toHaveAttribute('href', '/game/word-rain?level=2');
   });
 });

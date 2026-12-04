@@ -12,6 +12,8 @@ export interface Progress {
   lessonStars: Record<string, number>;
   /** Highest unlocked level (1-based) per leveled game id; absent = level 1. */
   levels: Record<string, number>;
+  /** Best single-round score per game id. */
+  bests: Record<string, number>;
 }
 
 /** Levels per leveled game. */
@@ -22,7 +24,7 @@ const STORAGE_KEY = 'keybo:progress';
 export function emptyProgress(): Progress {
   return {
     onboarded: false, completedLessonIds: [], keyStats: {}, baseline: null, points: 0,
-    lessonStars: {}, levels: {},
+    lessonStars: {}, levels: {}, bests: {},
   };
 }
 
@@ -48,7 +50,10 @@ function isProgressLike(v: unknown): v is Progress {
   const levelsOk = p.levels === undefined
     || (typeof p.levels === 'object' && p.levels !== null
       && Object.values(p.levels).every((v) => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= MAX_GAME_LEVEL));
-  return onboardedOk && lessonsOk && statsOk && baselineOk && pointsOk && starsOk && levelsOk;
+  const bestsOk = p.bests === undefined
+    || (typeof p.bests === 'object' && p.bests !== null
+      && Object.values(p.bests).every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0));
+  return onboardedOk && lessonsOk && statsOk && baselineOk && pointsOk && starsOk && levelsOk && bestsOk;
 }
 
 export function loadProgress(): Progress {
@@ -114,4 +119,12 @@ export function completeLevel(p: Progress, gameId: string, level: number): Progr
   const next = Math.min(MAX_GAME_LEVEL, level + 1);
   if (next === current) return p;
   return { ...p, levels: { ...p.levels, [gameId]: next } };
+}
+
+/** Record a finished round's score if it beats the game's best. */
+export function recordGameScore(p: Progress, gameId: string, score: number): Progress {
+  if (!Number.isFinite(score) || score <= 0) return p;
+  const prev = p.bests[gameId] ?? 0;
+  if (score <= prev) return p;
+  return { ...p, bests: { ...p.bests, [gameId]: Math.round(score) } };
 }

@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import {
   emptyProgress, loadProgress, saveProgress,
   markOnboarded, completeLesson, recordKeyStats, setBaseline, setLessonStars,
-  completeLevel, MAX_GAME_LEVEL,
+  completeLevel, recordGameScore, MAX_GAME_LEVEL,
 } from './progress';
 
 describe('progress storage', () => {
@@ -12,7 +12,7 @@ describe('progress storage', () => {
   it('emptyProgress has the default shape', () => {
     expect(emptyProgress()).toEqual({
       onboarded: false, completedLessonIds: [], keyStats: {}, baseline: null, points: 0,
-      lessonStars: {}, levels: {},
+      lessonStars: {}, levels: {}, bests: {},
     });
   });
 
@@ -113,6 +113,33 @@ describe('completeLevel', () => {
     p = completeLevel(p, 'word-rain', 2);
     p = completeLevel(p, 'balloon-pop', 1);
     expect(p.levels).toEqual({ 'word-rain': 3, 'balloon-pop': 2 });
+  });
+});
+
+describe('recordGameScore', () => {
+  it('keeps the best round score per game', () => {
+    let p = emptyProgress();
+    p = recordGameScore(p, 'word-rain', 40);
+    p = recordGameScore(p, 'word-rain', 25); // lower: ignored
+    expect(p.bests['word-rain']).toBe(40);
+    p = recordGameScore(p, 'word-rain', 55); // higher: kept
+    expect(p.bests['word-rain']).toBe(55);
+    p = recordGameScore(p, 'speed-race', 100);
+    expect(p.bests).toEqual({ 'word-rain': 55, 'speed-race': 100 });
+  });
+
+  it('rejects non-positive or non-finite scores without changing state', () => {
+    const p = recordGameScore(emptyProgress(), 'word-rain', 10);
+    expect(recordGameScore(p, 'word-rain', 0)).toBe(p);
+    expect(recordGameScore(p, 'word-rain', -5)).toBe(p);
+    expect(recordGameScore(p, 'word-rain', Number.NaN)).toBe(p);
+  });
+
+  it('loadProgress validates bests and falls back to empty on a bad shape', () => {
+    localStorage.setItem('keybo:progress', JSON.stringify({ bests: { 'word-rain': 'lots' } }));
+    expect(loadProgress()).toEqual(emptyProgress());
+    localStorage.setItem('keybo:progress', JSON.stringify({ bests: { 'word-rain': 33 } }));
+    expect(loadProgress().bests).toEqual({ 'word-rain': 33 });
   });
 });
 

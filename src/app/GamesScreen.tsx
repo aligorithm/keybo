@@ -8,11 +8,14 @@ import { useSettings } from '../a11y/useSettings';
 export function GamesScreen() {
   const { progress } = useProgress();
   const { settings, toggleMuted } = useSettings();
+  const overallBest = Math.max(0, ...Object.values(progress.bests));
 
   return (
     <main className="practice">
       <h1>Games</h1>
-      <p className="muted">★ {progress.points} points</p>
+      <p className="muted">
+        ★ {progress.points} points{overallBest > 0 ? ` · best round ${overallBest}` : ''}
+      </p>
       <ul className="lesson-list">
         {GAME_META.map((game) => {
           const unlocked = isGameUnlocked(game.id, progress.completedLessonIds);
@@ -23,7 +26,9 @@ export function GamesScreen() {
                 <>
                   <Link className="lesson-btn" to={`/game/${game.id}`} style={{ borderColor: game.accent }}>
                     <span>{game.name}</span>
-                    <span className="lesson-status">Play</span>
+                    <span className="lesson-status">
+                      Play{progress.bests[game.id] ? ` · best ★${progress.bests[game.id]}` : ''}
+                    </span>
                   </Link>
                   {game.leveled && (
                     <span className="level-row">

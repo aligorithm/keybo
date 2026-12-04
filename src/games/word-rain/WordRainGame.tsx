@@ -47,13 +47,15 @@ export function columnX(column: number): number {
 
 export function WordRainGame({ level = undefined, words = undefined, powerWords = undefined, goalWords = undefined, fixedTickMs = undefined, powerUpFor = undefined }: WordRainGameProps) {
   const navigate = useNavigate();
-  const { progress, addPoints, completeLevel } = useProgress();
+  const { progress, addPoints, completeLevel, recordGameScore } = useProgress();
   const { settings } = useSettings();
   const lvl = level ?? progress.levels['word-rain'] ?? 1;
   const tuning = rainLevel(lvl);
 
   const [announce, setAnnounce] = useState('');
   const [banked, setBanked] = useState(0);
+  // Best score when the round started — the summary compares against it.
+  const [bestAtStart, setBestAtStart] = useState(() => progress.bests['word-rain'] ?? 0);
 
   // The sim and its event wiring. Events drive sfx, point banking (per word,
   // so quitting never forfeits earned words) and the screen-reader feed.
@@ -101,17 +103,19 @@ export function WordRainGame({ level = undefined, words = undefined, powerWords 
             break;
           case 'over':
             if (e.score > 0) sfx.play('celebrate');
+            recordGameScore('word-rain', e.score);
             setAnnounce(`Round over. ${e.cleared} words caught, ${e.score} points.`);
             break;
           case 'won':
             sfx.play('celebrate');
             completeLevel('word-rain', lvl);
+            recordGameScore('word-rain', e.score);
             setAnnounce(`Level ${lvl} cleared! ${e.cleared} words caught, ${e.score} points.`);
             break;
         }
       },
     );
-  }, [addPoints, completeLevel, words, powerWords, goalWords, powerUpFor, tuning.tier, tuning.fallMs, tuning.spawnMs, tuning.goalWords, lvl]);
+  }, [addPoints, completeLevel, recordGameScore, words, powerWords, goalWords, powerUpFor, tuning.tier, tuning.fallMs, tuning.spawnMs, tuning.goalWords, lvl]);
 
   const [logic, setLogic] = useState(makeLogic);
   const snapshot = useSyncExternalStore(logic.subscribe, logic.getSnapshot);
@@ -129,6 +133,7 @@ export function WordRainGame({ level = undefined, words = undefined, powerWords 
 
   const playAgain = () => {
     setBanked(0);
+    setBestAtStart(progress.bests['word-rain'] ?? 0);
     setAnnounce('New round. Type the first letter of a word to catch it!');
     setLogic(makeLogic());
   };
@@ -169,6 +174,12 @@ export function WordRainGame({ level = undefined, words = undefined, powerWords 
             {Math.round(snapshot.wpm)} WPM · {Math.round(snapshot.accuracy * 100)}% accuracy
           </p>
           <p className="done">{banked} points</p>
+          {banked > bestAtStart && (
+            <p className="done new-best">New best! ★</p>
+          )}
+          {bestAtStart > 0 && (
+            <p className="muted">Best: {Math.max(bestAtStart, banked)}</p>
+          )}
           <div className="summary-actions">
             {snapshot.status === 'won' && lvl < MAX_LEVEL && (
               <Link className="btn" to={`/game/word-rain?level=${lvl + 1}`}>Next level</Link>

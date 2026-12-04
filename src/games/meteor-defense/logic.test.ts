@@ -1,7 +1,8 @@
 // src/games/meteor-defense/logic.test.ts
 import { describe, it, expect, vi } from 'vitest';
 import {
-  MeteorDefenseLogic, waveConfig, wordScore, MAX_SHIELDS, type MeteorDefenseEvent,
+  MeteorDefenseLogic, waveConfig, waveWordCap, wordScore, MAX_SHIELDS,
+  SLOW_MS, POINTS_PER_BURST_POP, type MeteorDefenseEvent,
 } from './logic';
 
 function makeLogic(words = ['cat', 'dog', 'fox'], onEvent?: (e: MeteorDefenseEvent) => void) {
@@ -164,5 +165,134 @@ describe('MeteorDefenseLogic', () => {
     const afterSpawn = calls;
     logic.handleKey('c'); // key: notify
     expect(calls).toBeGreaterThan(afterSpawn);
+  });
+});
+
+describe('waveWordCap', () => {
+  it('opens a short-word window that widens with the wave, clamped to the pool', () => {
+    expect(waveWordCap(70, 1)).toBe(10);
+    expect(waveWordCap(70, 2)).toBe(16);
+    expect(waveWordCap(70, 11)).toBe(70);
+    expect(waveWordCap(3, 1)).toBe(3); // tiny pools never overflow
+  });
+
+  it('wave 1 spawns only from the short end of a length-sorted pool', () => {
+    const pool = ['cat', 'dog', 'fox', 'owl', 'pig', 'cow', 'bat', 'ant', 'bee', 'egg', 'wolf', 'dinosaur'];
+    const logic = new MeteorDefenseLogic({ words: pool, tier: 1, rand: () => 0 });
+    const { spawnMs } = waveConfig(1);
+    for (let i = 0; i < 5; i++) logic.tick(spawnMs);
+    const words = logic.getSnapshot().meteors.map((m) => m.word);
+    expect(words.every((w) => w.length === 3)).toBe(true);
+  });
+});
+
+describe('meteor power-ups', () => {
+  it('golden meteors draw from the harder power pool and keep their tag', () => {
+    const logic = new MeteorDefenseLogic({
+      words: ['cat', 'dog', 'fox', 'owl', 'pig', 'cow'],
+      powerWords: ['nebula', 'stardust'],
+      tier: 1,
+      rand: () => 0,
+      powerUpFor: (_w, i) => (i === 2 ? 'repair' : null),
+    });
+    const { spawnMs } = waveConfig(1);
+    for (let i = 0; i < 3; i++) logic.tick(spawnMs);
+    const meteors = logic.getSnapshot().meteors;
+    expect(meteors.map((m) => m.word)).toEqual(['cat', 'dog', 'nebula']);
+    expect(meteors[2].powerUp).toBe('repair');
+    expect(meteors[0].powerUp).toBeNull();
+  });
+
+  it('clearing a repair meteor restores a lost shield', () => {
+    const events: MeteorDefenseEvent[] = [];
+    const logic = new MeteorDefenseLogic({
+      words: ['dog', 'cat'],
+      tier: 1,
+      rand: () => 0,
+      powerUpFor: (w) => (w === 'cat' ? 'repair' : null),
+    }, (e) => events.push(e));
+    logic.tick(100);      // dog spawns
+    logic.tick(16_000);   // dog lands (shields 2); cat (repair) spawns in this tick
+    expect(logic.getSnapshot().shields).toBe(MAX_SHIELDS - 1);
+    for (const ch of 'cat') logic.handleKey(ch);
+    expect(logic.getSnapshot().shields).toBe(MAX_SHIELDS);
+    expect(events.some((e) => e.type === 'powerup' && e.kind === 'repair')).toBe(true);
+  });
+
+  it('clearing a burst meteor pops every other meteor for reduced points', () => {
+    const logic = new MeteorDefenseLogic({
+      words: ['cat', 'dog', 'fox'],
+      tier: 1,
+      rand: () => 0,
+      powerUpFor: (w) => (w === 'fox' ? 'burst' : null),
+    });
+    const { spawnMs } = waveConfig(1);
+    for (let i = 0; i < 3; i++) logic.tick(spawnMs); // cat, dog, fox(burst)
+    const before = logic.getSnapshot().score;
+    for (const ch of 'fox') logic.handleKey(ch);
+    const s = logic.getSnapshot();
+    expect(s.meteors).toHaveLength(0);
+    expect(s.score).toBe(before + wordScore(3, 1) + POINTS_PER_BURST_POP * 2);
+    // Only typed words count as destroyed; pops are a bonus, not a combo feed.
+    expect(s.destroyed).toBe(1);
+  });
+
+  it('clearing a slow meteor halves the fall speed while the beam lasts', () => {
+    const logic = new MeteorDefenseLogic({
+      words: ['cat', 'dog'],
+      tier: 1,
+      rand: () => 0,
+      powerUpFor: (w) => (w === 'cat' ? 'slow' : null),
+    });
+    logic.tick(100); // cat spawns
+    for (const ch of 'cat') logic.handleKey(ch); // beam on
+    expect(logic.getSnapshot().slowMs).toBe(SLOW_MS);
+    logic.tick(waveConfig(1).spawnMs); // beam drains to 500ms; dog spawns, unmoved
+    logic.tick(400); // the beam covers this tick: 400ms at half of the 16s fall
+    // Positions live in liveMeteors() (the snapshot only republishes on
+    // discrete changes or the wpm tick).
+    expect(logic.liveMeteors()[0].progress).toBeCloseTo(400 / 32_000, 5);
+    expect(logic.getSnapshot().slowMs).toBe(100);
+    // The beam runs out at the top of the next tick -> that tick is full rate.
+    logic.tick(400);
+    expect(logic.getSnapshot().slowMs).toBe(0);
+    expect(logic.liveMeteors()[0].progress).toBeCloseTo(400 / 32_000 + 400 / 16_000, 5);
+  });
+
+  it('a golden meteor that reaches the station expires without shield damage', () => {
+    const events: MeteorDefenseEvent[] = [];
+    const logic = new MeteorDefenseLogic({
+      words: ['cat'],
+      powerWords: ['nebula'],
+      tier: 1,
+      rand: () => 0,
+      powerUpFor: () => 'repair',
+    }, (e) => events.push(e));
+    logic.tick(100);
+    logic.tick(16_000); // it gets through — and just fades out
+    const s = logic.getSnapshot();
+    expect(s.shields).toBe(MAX_SHIELDS);
+    expect(s.missed).toBe(0);
+    expect(s.status).toBe('playing');
+    expect(events.some((e) => e.type === 'expired' && e.word === 'nebula')).toBe(true);
+    expect(events.some((e) => e.type === 'landed')).toBe(false);
+  });
+
+  it('surviving wavesToWin waves wins the round', () => {
+    const events: MeteorDefenseEvent[] = [];
+    const logic = new MeteorDefenseLogic({
+      words: ['cat'], tier: 1, rand: () => 0, wavesToWin: 1,
+      powerUpFor: () => null,
+    }, (e) => events.push(e));
+    const { spawnMs } = waveConfig(1);
+    for (let i = 0; i < 5; i++) { // wave 1 has 5 meteors
+      logic.tick(spawnMs);
+      for (const ch of 'cat') logic.handleKey(ch);
+    }
+    logic.tick(100); // wave-clear check on an empty sky
+    const s = logic.getSnapshot();
+    expect(s.status).toBe('won');
+    expect(events.some((e) => e.type === 'won')).toBe(true);
+    expect(events.some((e) => e.type === 'wave' && e.wave === 2)).toBe(false);
   });
 });

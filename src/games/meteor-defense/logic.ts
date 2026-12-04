@@ -6,15 +6,24 @@
 import { wordsForTier, type WordTier } from '../shared/word-banks';
 
 export interface MeteorConfig {
-  /** Word pool; cycled through as meteors spawn. */
+  /** Word pool; consumed short words first (the pool is stably sorted by
+   *  length in the constructor, so shuffling within a length survives). */
   words: string[];
   /** Difficulty tier (also used to weight spawn pacing). */
   tier: WordTier;
+  /** Harder pool that power-up-tagged meteors draw from. */
+  powerWords?: string[];
   /** Multiplies each wave's fall time (>1 = slower); reduced motion uses ~1.5. */
   fallTimeScale?: number;
   /** Random source for lane placement; injectable for tests. */
   rand?: () => number;
+  /** Survive this many waves to win; default null = endless defense. */
+  wavesToWin?: number | null;
+  /** Tags spawned meteors with power-ups; default: gentle fixed cadence. */
+  powerUpFor?: (word: string, spawnIndex: number) => PowerKind | null;
 }
+
+export type PowerKind = 'repair' | 'burst' | 'slow';
 
 export interface Meteor {
   id: number;
@@ -23,6 +32,8 @@ export interface Meteor {
   lane: number;
   /** 0 = just spawned, 1 = reached the station. */
   progress: number;
+  /** Power-up this meteor carries; golden meteors expire harmlessly. */
+  powerUp: PowerKind | null;
 }
 
 export interface TargetState {
@@ -33,15 +44,19 @@ export interface TargetState {
 }
 
 export interface MeteorDefenseSnapshot {
-  status: 'playing' | 'over';
+  status: 'playing' | 'won' | 'over';
   score: number;
   shields: number;
   wave: number;
+  /** Waves to survive for a win (null = endless). */
+  wavesToWin: number | null;
   combo: number;
   bestCombo: number;
   destroyed: number;
   missed: number;
   target: TargetState | null;
+  /** Remaining tractor-beam slow time in ms (0 = normal speed). */
+  slowMs: number;
   /** Copy of the live meteors; the scene reads the live array instead. */
   meteors: readonly Meteor[];
   wpm: number;
@@ -59,11 +74,19 @@ export type MeteorDefenseEvent =
   | { type: 'key'; correct: boolean; at: MeteorPos | null }
   | { type: 'destroyed'; id: number; word: string; at: MeteorPos; scoreGained: number; combo: number }
   | { type: 'landed'; id: number; word: string; at: MeteorPos; shieldsLeft: number }
+  | { type: 'expired'; word: string }
+  | { type: 'powerup'; kind: PowerKind; popped: number; scoreGained: number; shields: number }
   | { type: 'wave'; wave: number }
+  | { type: 'won'; score: number; destroyed: number; missed: number }
   | { type: 'over'; score: number; destroyed: number; missed: number };
 
 export const MAX_SHIELDS = 3;
 export const MAX_COMBO = 5;
+/** Tractor beam duration and factor: half speed while the beam lasts. */
+export const SLOW_MS = 4000;
+export const SLOW_FACTOR = 2;
+/** Flat points per meteor popped by an ion burst. */
+export const POINTS_PER_BURST_POP = 5;
 const WPM_NOTIFY_MS = 500;
 
 /** Wave pacing: more, faster meteors each wave, clamped so it stays fair. */
@@ -75,6 +98,21 @@ export function waveConfig(wave: number): { count: number; fallMs: number; spawn
   };
 }
 
+/** Word-length band per wave: the pool is length-sorted, and each wave
+ *  widens the window of spawnable (longer) words. Early waves deal the
+ *  short end; late waves reach the whole pool. */
+export function waveWordCap(poolLen: number, wave: number): number {
+  return Math.min(poolLen, Math.max(6, 10 + 6 * (wave - 1)));
+}
+
+/** Default power-up cadence: 3 in 12 spawns, spread out so they feel lucky. */
+function defaultPowerUpFor(_word: string, spawnIndex: number): PowerKind | null {
+  if (spawnIndex % 12 === 4) return 'repair';
+  if (spawnIndex % 12 === 8) return 'slow';
+  if (spawnIndex % 12 === 11) return 'burst';
+  return null;
+}
+
 /** Points for a destroyed word: flat reward plus a combo bonus. */
 export function wordScore(wordLength: number, combo: number): number {
   return 10 + 2 * (wordLength - 3) + 5 * Math.max(0, Math.min(combo, MAX_COMBO) - 1);
@@ -82,11 +120,14 @@ export function wordScore(wordLength: number, combo: number): number {
 
 export class MeteorDefenseLogic {
   private readonly words: string[];
+  private readonly powerWords: string[];
   /** Multiplies each wave's fall time; >1 slows the fall (reduced motion). */
   private readonly fallTimeScale: number;
   private readonly rand: () => number;
+  private readonly wavesToWin: number | null;
+  private readonly powerUpFor: (word: string, spawnIndex: number) => PowerKind | null;
 
-  private status: 'playing' | 'over' = 'playing';
+  private status: 'playing' | 'won' | 'over' = 'playing';
   private score = 0;
   private shields = MAX_SHIELDS;
   private wave = 1;
@@ -95,6 +136,7 @@ export class MeteorDefenseLogic {
   private destroyed = 0;
   private missed = 0;
   private target: TargetState | null = null;
+  private slowLeftMs = 0;
   private correctChars = 0;
   private totalAttempts = 0;
   private elapsedMs = 0;
@@ -103,6 +145,7 @@ export class MeteorDefenseLogic {
   private meteors: Meteor[] = [];
   private nextId = 1;
   private wordIndex = 0;
+  private powerWordIndex = 0;
   private spawnedThisWave = 0;
   private spawnCountdownMs = 0;
   private cachedSnapshot: MeteorDefenseSnapshot;
@@ -111,9 +154,15 @@ export class MeteorDefenseLogic {
   private readonly onEvent: (e: MeteorDefenseEvent) => void;
 
   constructor(config: MeteorConfig, onEvent: (e: MeteorDefenseEvent) => void = () => {}) {
-    this.words = config.words.length > 0 ? config.words : wordsForTier(config.tier, 12);
+    // Stable length sort: waves open with short words and reach longer ones
+    // as the band widens; a shuffle within a length survives the sort.
+    const pool = config.words.length > 0 ? config.words : wordsForTier(config.tier, 12);
+    this.words = [...pool].sort((a, b) => a.length - b.length);
+    this.powerWords = config.powerWords ?? [];
     this.fallTimeScale = config.fallTimeScale ?? 1;
     this.rand = config.rand ?? Math.random;
+    this.wavesToWin = config.wavesToWin ?? null;
+    this.powerUpFor = config.powerUpFor ?? defaultPowerUpFor;
     this.onEvent = onEvent;
     this.cachedSnapshot = this.buildSnapshot();
   }
@@ -184,26 +233,36 @@ export class MeteorDefenseLogic {
     this.sinceNotifyMs += dtMs;
 
     const cfg = waveConfig(this.wave);
-    const fallMs = cfg.fallMs * this.fallTimeScale;
+    const wasSlow = this.slowLeftMs > 0;
+    this.slowLeftMs = Math.max(0, this.slowLeftMs - dtMs);
+    const fallMs = cfg.fallMs * this.fallTimeScale * (this.slowLeftMs > 0 ? SLOW_FACTOR : 1);
 
     // 1. Move the meteors that existed at the start of this tick; a meteor
     //    spawned below starts at progress 0 and moves on the next tick.
     for (const m of this.meteors) m.progress += dtMs / fallMs;
 
-    // 2. Handle landings: shield damage, unlock, combo break.
+    // 2. Handle landings. Normal meteors cost a shield and break the combo;
+    //    golden power-up meteors just burn out in the atmosphere — a bonus
+    //    you failed to grab should never punish you.
     const landed = this.meteors.filter((m) => m.progress >= 1);
     if (landed.length > 0) {
-      this.combo = 0;
+      let shieldHit = false;
       for (const m of landed) {
         this.meteors = this.meteors.filter((x) => x.id !== m.id);
-        this.missed += 1;
-        this.shields -= 1;
         if (this.target?.id === m.id) this.target = null;
-        this.onEvent({
-          type: 'landed', id: m.id, word: m.word,
-          at: { lane: m.lane, progress: 1 }, shieldsLeft: this.shields,
-        });
+        if (m.powerUp) {
+          this.onEvent({ type: 'expired', word: m.word });
+        } else {
+          shieldHit = true;
+          this.missed += 1;
+          this.shields -= 1;
+          this.onEvent({
+            type: 'landed', id: m.id, word: m.word,
+            at: { lane: m.lane, progress: 1 }, shieldsLeft: this.shields,
+          });
+        }
       }
+      if (shieldHit) this.combo = 0;
     }
 
     // 3. Game over short-circuits everything else.
@@ -226,28 +285,48 @@ export class MeteorDefenseLogic {
     }
 
     // 5. Wave cleared: everything spawned and nothing left in the sky.
+    //    Clearing the final wave wins the round (when wavesToWin is set).
     if (this.spawnedThisWave >= cfg.count && this.meteors.length === 0) {
-      this.wave += 1;
-      this.spawnedThisWave = 0;
-      this.spawnCountdownMs = 0;
-      this.onEvent({ type: 'wave', wave: this.wave });
+      if (this.wavesToWin !== null && this.wave >= this.wavesToWin) {
+        this.status = 'won';
+        this.onEvent({
+          type: 'won', score: this.score, destroyed: this.destroyed, missed: this.missed,
+        });
+      } else {
+        this.wave += 1;
+        this.spawnedThisWave = 0;
+        this.spawnCountdownMs = 0;
+        this.onEvent({ type: 'wave', wave: this.wave });
+      }
       discreteChange = true;
     }
 
-    if (discreteChange || landed.length > 0 || this.sinceNotifyMs >= WPM_NOTIFY_MS) {
+    // The tractor beam publishes every tick so the HUD beam badge (and its
+    // expiry) stay live.
+    if (discreteChange || landed.length > 0 || wasSlow || this.sinceNotifyMs >= WPM_NOTIFY_MS) {
       this.sinceNotifyMs = 0;
       this.notify();
     }
   }
 
   private spawn(): void {
-    const word = this.words[this.wordIndex % this.words.length];
+    // The word band widens with the wave: short words first, longer later.
+    const cap = waveWordCap(this.words.length, this.wave);
+    let word = this.words[this.wordIndex % cap];
+    const powerUp = this.powerUpFor(word, this.wordIndex);
+    if (powerUp && this.powerWords.length > 0) {
+      // Golden meteors pull from the harder pool: a bonus should cost a
+      // trickier word than the regular sky.
+      word = this.powerWords[this.powerWordIndex % this.powerWords.length];
+      this.powerWordIndex += 1;
+    }
     this.wordIndex += 1;
     this.meteors = [...this.meteors, {
       id: this.nextId++,
       word,
       lane: this.rand() * 2 - 1,
       progress: 0,
+      powerUp,
     }];
     this.spawnedThisWave += 1;
   }
@@ -262,11 +341,29 @@ export class MeteorDefenseLogic {
     const gained = wordScore(t.word.length, this.combo);
     this.score += gained;
     this.target = null;
+    // The destroyed event fires first (per-word banking); the power-up
+    // event follows so its announcement isn't overwritten.
     this.onEvent({
       type: 'destroyed', id: t.id, word: t.word,
       at: { lane: meteor?.lane ?? 0, progress: meteor?.progress ?? 0.5 },
       scoreGained: gained, combo: this.combo,
     });
+
+    const kind = meteor?.powerUp ?? null;
+    if (kind === 'repair') {
+      this.shields = Math.min(MAX_SHIELDS, this.shields + 1);
+      this.onEvent({ type: 'powerup', kind, popped: 0, scoreGained: 0, shields: this.shields });
+    } else if (kind === 'burst') {
+      // Ion burst: every other meteor pops for a reduced, flat reward.
+      const popped = this.meteors.length;
+      this.meteors = [];
+      const bonus = POINTS_PER_BURST_POP * popped;
+      this.score += bonus;
+      this.onEvent({ type: 'powerup', kind, popped, scoreGained: bonus, shields: this.shields });
+    } else if (kind === 'slow') {
+      this.slowLeftMs = SLOW_MS;
+      this.onEvent({ type: 'powerup', kind, popped: 0, scoreGained: 0, shields: this.shields });
+    }
   }
 
   private notify(): void {
@@ -281,11 +378,13 @@ export class MeteorDefenseLogic {
       score: this.score,
       shields: this.shields,
       wave: this.wave,
+      wavesToWin: this.wavesToWin,
       combo: this.combo,
       bestCombo: this.bestCombo,
       destroyed: this.destroyed,
       missed: this.missed,
       target: this.target,
+      slowMs: this.slowLeftMs,
       meteors: this.meteors.map((m) => ({ ...m })),
       wpm: minutes > 0 ? this.correctChars / 5 / minutes : 0,
       accuracy: this.totalAttempts > 0 ? this.correctChars / this.totalAttempts : 1,

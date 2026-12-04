@@ -13,6 +13,7 @@ function renderGame(
   words: string[] = ['cat', 'dog', 'fox'],
   opts: {
     wavesToWin?: number;
+    level?: number;
     powerUpFor?: (word: string, spawnIndex: number) => 'repair' | 'burst' | 'slow' | null;
     powerWords?: string[];
   } = {},
@@ -25,6 +26,7 @@ function renderGame(
             words={words}
             fixedTickMs={TICK}
             wavesToWin={opts.wavesToWin}
+            level={opts.level}
             powerUpFor={opts.powerUpFor}
             powerWords={opts.powerWords}
           />
@@ -145,10 +147,11 @@ describe('MeteorDefenseGame', () => {
     }
   });
 
-  it('winning the defense celebrates the saved sector', () => {
+  it('winning the defense celebrates the saved sector and unlocks the next level', () => {
     const play = vi.spyOn(sfx, 'play').mockImplementation(() => {});
     try {
-      renderGame(['cat'], { wavesToWin: 1, powerUpFor: () => null });
+      renderGame(['cat'], { wavesToWin: 1, level: 3, powerUpFor: () => null });
+      expect(screen.getByText(/Lv 3/)).toBeInTheDocument();
       const { spawnMs } = { spawnMs: 3500 }; // wave-1 pacing
       for (let i = 0; i < 5; i++) {
         act(() => { vi.advanceTimersByTime(spawnMs); });
@@ -157,6 +160,8 @@ describe('MeteorDefenseGame', () => {
       act(() => { vi.advanceTimersByTime(200); }); // wave-clear check
       expect(screen.getByRole('heading', { level: 2, name: /Sector saved/i })).toBeInTheDocument();
       expect(play).toHaveBeenCalledWith('celebrate');
+      expect(JSON.parse(localStorage.getItem('keybo:progress') ?? '{}').levels?.['meteor-defense']).toBe(4);
+      expect(screen.getByRole('link', { name: /next level/i })).toHaveAttribute('href', '/game/meteor-defense?level=4');
     } finally {
       play.mockRestore();
     }

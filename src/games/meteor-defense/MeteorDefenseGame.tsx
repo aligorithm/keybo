@@ -1,11 +1,11 @@
 // src/games/meteor-defense/MeteorDefenseGame.tsx
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useKeystrokeCapture } from '../../react/useKeystrokeCapture';
 import { useGameLoop } from '../shared/useGameLoop';
 import { useProgress } from '../../app/progress-context';
 import { useSettings } from '../../a11y/useSettings';
-import { gameWords, spaceWords, shuffle, tierForLessons } from '../shared/word-banks';
+import { gameWords, spaceWords, shuffle } from '../shared/word-banks';
 import { GameHud } from '../shared/GameHud';
 import { sfx } from '../../audio/sfx';
 import {
@@ -13,12 +13,13 @@ import {
   type PowerKind,
 } from './logic';
 import { MeteorScene } from './scene';
+import { meteorLevel, MAX_LEVEL } from './levels';
 
 /** Reduced-motion mode ticks the sim in calm discrete steps (like word rain). */
 const REDUCED_TICK_MS = 200;
 
 interface MeteorDefenseGameProps {
-  /** Ladder rung (route-supplied); unused until levels land for this game. */
+  /** Ladder rung 1..10; defaults to the highest unlocked level. */
   level?: number;
   /** Overrides the word pool (tests). */
   words?: string[];
@@ -33,6 +34,7 @@ interface MeteorDefenseGameProps {
 }
 
 export function MeteorDefenseGame({
+  level = undefined,
   words = undefined,
   powerWords = undefined,
   powerUpFor = undefined,
@@ -40,8 +42,10 @@ export function MeteorDefenseGame({
   fixedTickMs = undefined,
 }: MeteorDefenseGameProps) {
   const navigate = useNavigate();
-  const { progress, addPoints } = useProgress();
+  const { progress, addPoints, completeLevel } = useProgress();
   const { settings } = useSettings();
+  const lvl = level ?? progress.levels['meteor-defense'] ?? 1;
+  const tuning = meteorLevel(lvl);
 
   const [announce, setAnnounce] = useState('');
   const [banked, setBanked] = useState(0);
@@ -54,18 +58,17 @@ export function MeteorDefenseGame({
   // banking (per word, so quitting never forfeits earned words) and the
   // screen-reader announcements.
   const makeLogic = useCallback(() => {
-    const tier = tierForLessons(progress.completedLessonIds);
     return new MeteorDefenseLogic(
       {
-        // This game's own slice plus the space-themed pack, shuffled fresh
-        // every run so no two defenses deal the same sky.
-        words: words ?? shuffle([...gameWords('meteor-defense', tier), ...spaceWords()]),
+        // This game's own slice at the level's tier plus the space-themed
+        // pack, shuffled fresh every run so no two defenses deal the same sky.
+        words: words ?? shuffle([...gameWords('meteor-defense', tuning.tier), ...spaceWords()]),
         // Golden meteors cost a trickier word: the longer half of the space
         // pack, shuffled so repairs/bursts/beams don't always ride the same word.
         powerWords: powerWords ?? shuffle(spaceWords().filter((w) => w.length >= 6)),
-        tier,
-        fallTimeScale: settings.reducedMotion ? 1.4 : 1,
-        wavesToWin: wavesToWin ?? null,
+        tier: tuning.tier,
+        fallTimeScale: tuning.fallScale * (settings.reducedMotion ? 1.4 : 1),
+        wavesToWin: wavesToWin ?? tuning.wavesToWin,
         powerUpFor,
       },
       (e) => {
@@ -114,6 +117,7 @@ export function MeteorDefenseGame({
           case 'won':
             sfx.play('celebrate');
             sceneRef.current?.celebrate();
+            completeLevel('meteor-defense', lvl);
             setAnnounce(`Sector saved! ${e.destroyed} meteors blasted, ${e.score} points.`);
             break;
           case 'over':
@@ -124,7 +128,7 @@ export function MeteorDefenseGame({
         }
       },
     );
-  }, [progress.completedLessonIds, settings.reducedMotion, addPoints, words, powerWords, powerUpFor, wavesToWin]);
+  }, [settings.reducedMotion, addPoints, completeLevel, words, powerWords, powerUpFor, wavesToWin, tuning.tier, tuning.fallScale, tuning.wavesToWin, lvl]);
 
   // The lazy initializer pattern is idiomatic; makeLogic only touches refs
   // inside event callbacks fired after render, never during initialization.
@@ -191,7 +195,7 @@ export function MeteorDefenseGame({
   };
 
   const stat = playing
-    ? `Wave ${snapshot.wave}${snapshot.wavesToWin ? ` of ${snapshot.wavesToWin}` : ''} · ${snapshot.shields}/${MAX_SHIELDS} shields · ×${snapshot.combo || 1} · ${Math.round(snapshot.wpm)} wpm${snapshot.slowMs > 0 ? ' · beam' : ''}`
+    ? `Lv ${lvl} · Wave ${snapshot.wave}${snapshot.wavesToWin ? ` of ${snapshot.wavesToWin}` : ''} · ${snapshot.shields}/${MAX_SHIELDS} shields · ×${snapshot.combo || 1} · ${Math.round(snapshot.wpm)} wpm${snapshot.slowMs > 0 ? ' · beam' : ''}`
     : 'Over';
 
   const incoming = [...snapshot.meteors].sort((a, b) => b.progress - a.progress).slice(0, 4);
@@ -254,7 +258,12 @@ export function MeteorDefenseGame({
           </p>
           <p className="done">{banked} points</p>
           <div className="summary-actions">
-            <button className="btn" onClick={playAgain}>Play again</button>
+            {snapshot.status === 'won' && lvl < MAX_LEVEL && (
+              <Link className="btn" to={`/game/meteor-defense?level=${lvl + 1}`}>Next level</Link>
+            )}
+            <button className={snapshot.status === 'won' ? 'btn-link' : 'btn'} onClick={playAgain}>
+              {snapshot.status === 'won' ? 'Replay this level' : 'Play again'}
+            </button>
             <button className="btn-link" onClick={() => { void navigate('/games'); }}>Back to games</button>
           </div>
         </section>

@@ -104,3 +104,38 @@ are exactly the correctness gate the plan asked for.
 - Finger drills: `setBest`-inside-updater; test-2 persistence + letters-only pool unasserted.
 - Word rain reduced-motion tick path still untested (logic is tick-source agnostic; low risk).
 - Phase 6 tokens: `--streak` contrast fail (above) plus the color-only key flash items from Phase 1.
+
+---
+
+# Phase 6 wrap (games expansion, second pass)
+
+## Shipped
+- **StrictMode input fix (de50045)** — the dev-mode effect replay terminally disposed every
+  `useTypingSession` (speed race, all lessons, onboarding, finger drills). The hook now
+  pause/resumes; `dispose()` stays terminal. Regression-pinned with a StrictMode test.
+- **Road rally removed** — word labels never read well in the chase view; investment went to
+  speed race instead. Five games remain; the lesson-gated unlock ladder is unchanged.
+- **Word banks v2** — ~70 words/tier, globally unique, deterministically partitioned per game
+  (no cross-game reuse); meteor defense mixes in a 46-word space pack. Round pools shuffle per
+  run (Fisher-Yates, injectable rand) so replays vary; balloon pop keeps its in-round length
+  ramp via a stable sort over the shuffled pool.
+- **Meteor defense overhaul** — distance-compensated labels with a live `X.X km` readout
+  (shared 12 km model with the DOM fallback), station-hit impact sfx + shake + flash,
+  all-shields-down meltdown (dome goes dark, long siren), power-ups (shield repair / ion burst /
+  tractor beam) on golden meteors with harder words and harmless expiry, per-wave word-length bands.
+- **Levels everywhere** — 10-rung win-to-unlock ladders for word rain (catch goal), balloon pop
+  (pop goal), meteor defense (waves to survive + fallScale), speed race (rival WPM 18→54, passage
+  banks, idle crawl capped at 99% so coasting never wins). Routes take `?level=N` (clamped to the
+  highest unlocked); the hub shows numbered level dots; summaries offer Next-level links.
+- **High scores** — `bests` per game (max-wins, validated on load) recorded at every round end;
+  summaries flag "New best!"; the hub shows per-game bests and the overall best round.
+- **Word-rain golden words expire harmlessly** (no miss) — bonuses you fail to grab never punish.
+
+## Carried forward / notes
+- The `bestAtStart` pattern (lazy `useState` capturing the best at round start) is duplicated in
+  four game components — fine at this size; extract a `useBestBadge(gameId)` hook if a fifth appears.
+- `useOnceOnComplete` count is now 5 variants (meteor, rain, speed race, balloon, plus timers) —
+  the extraction threshold from Phase 4 is reached; do it next pass.
+- Scene layers remain intentionally untested (jsdom has no WebGL); the DOM fallbacks carry the
+  same state and are fully tested.
+- Phase 6 a11y items from Phase 1 (color-only key flash, `--streak` contrast) still open.

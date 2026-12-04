@@ -1,7 +1,8 @@
 // src/audio/sfx.ts
 export type Sfx =
   | 'key' | 'correct' | 'error' | 'celebrate'
-  | 'zap' | 'boom' | 'pop' | 'boost';
+  | 'zap' | 'boom' | 'pop' | 'boost'
+  | 'impact' | 'meltdown';
 
 interface ToneSpec {
   freq: number;
@@ -21,6 +22,10 @@ const TONES: Record<Sfx, ToneSpec> = {
   boom: { freq: 160, slideTo: 60, durationMs: 260, type: 'square', gain: 0.07 },
   pop: { freq: 660, slideTo: 990, durationMs: 45, type: 'sine', gain: 0.06 },
   boost: { freq: 330, slideTo: 990, durationMs: 200, type: 'sine', gain: 0.06 },
+  // A meteor slamming into the station: deep, short, alarming.
+  impact: { freq: 110, slideTo: 38, durationMs: 380, type: 'square', gain: 0.09 },
+  // All shields down: a long descending wail under a heavy rumble.
+  meltdown: { freq: 320, slideTo: 36, durationMs: 950, type: 'square', gain: 0.1 },
 };
 
 class SfxEngine {

@@ -183,6 +183,9 @@ h1 { font-weight: 600; }
   font-family: ui-monospace, Menlo, monospace; font-size: 22px;
 }
 .meteor-word-target { color: #7fe7c4; font-weight: 700; }
+.meteor-fallback-item.golden { border: 1px solid #ef9f27; }
+.meteor-fallback-item.golden span:first-child { color: #ffd54f; }
+.meteor-km { font-size: 13px; color: #9db4d0; min-width: 56px; text-align: right; }
 .meteor-prompt { font-size: 34px; text-align: center; margin: 10px 0; }
 .meteor-prompt .char-done { color: var(--brand); }
 .meteor-prompt .char-current { color: var(--ink); border-bottom: 4px solid var(--streak); }

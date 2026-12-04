@@ -5,7 +5,7 @@
 // fallback in the component renders the same state without WebGL).
 
 import * as THREE from 'three';
-import type { Meteor, MeteorPos } from './logic';
+import { METEOR_KM_AT_SPAWN, type Meteor, type MeteorPos } from './logic';
 
 export interface SceneFrame {
   meteors: readonly Meteor[];
@@ -13,23 +13,28 @@ export interface SceneFrame {
   /** Typed characters of the locked target word (drives label highlighting). */
   targetTyped: number;
   shields: number;
+  /** Tractor-beam time left in ms; >0 shows the beam cone. */
+  slowMs: number;
 }
 
 const SPAWN_Z = -34;
 const STATION_Z = -2;
 const LANE_SPREAD = 6;
 const MAX_LASERS = 3;
-const MAX_BURSTS = 4;
+const MAX_BURSTS = 6;
 
 /** Label sprites keep a roughly constant on-screen size: world height per
  *  unit of camera distance for ~10% of the stage height at 55° vfov
  *  (0.10 * 2 * tan(27.5°)), with a floor so close-ups stay dramatic. */
 const LABEL_HEIGHT_PER_DIST = 0.104;
 const LABEL_MIN_HEIGHT = 1.5;
-const LABEL_ASPECT = 288 / 72; // label canvas is 288x72
+const LABEL_ASPECT = 288 / 96; // label canvas is 288x96 (word + distance lines)
 /** Rocks grow as they approach: an incoming meteor reads as a rising threat. */
 const ROCK_BASE_RADIUS = 0.85;
 const ROCK_GROWTH = 0.9; // +90% radius by the time it reaches the station
+/** Camera shake duration after a station hit (skipped in reduced motion). */
+const HIT_SHAKE_MS = 320;
+const MELTDOWN_SHAKE_MS = 1200;
 
 interface MeteorVisual {
   group: THREE.Group;
@@ -38,7 +43,9 @@ interface MeteorVisual {
   texture: THREE.CanvasTexture;
   label: HTMLCanvasElement;
   word: string;
+  golden: boolean;
   lastTyped: number;
+  lastKm: number;
   isTarget: boolean;
 }
 
@@ -52,11 +59,16 @@ export class MeteorScene {
   private readonly stationRing: THREE.Mesh;
   private readonly shieldOrbs: THREE.Mesh[] = [];
   private readonly targetRing: THREE.Mesh;
+  private readonly hitFlash: THREE.PointLight;
+  private readonly beamCone: THREE.Mesh;
+  private stationDomeMaterial: THREE.MeshStandardMaterial | null = null;
+  private shakeLeftMs = 0;
 
   private readonly visuals = new Map<number, MeteorVisual>();
 
   private readonly lasers: { mesh: THREE.Mesh; ttlMs: number }[] = [];
-  private readonly bursts: { points: THREE.Points | THREE.Mesh; velocities: Float32Array; ttlMs: number }[] = [];
+  private readonly bursts: { points: THREE.Points | THREE.Mesh; velocities: Float32Array; ttlMs: number; ttl0: number }[] = [];
+  private readonly fireworks: { x: number; y: number; z: number; color: number; delayMs: number }[] = [];
   private disposed = false;
 
   constructor(canvas: HTMLCanvasElement, opts: { reducedMotion: boolean }) {
@@ -78,6 +90,23 @@ export class MeteorScene {
     const glow = new THREE.PointLight(0x1d9e75, 14, 18);
     glow.position.set(0, 1.4, STATION_Z);
     this.scene.add(glow);
+
+    // Station-hit flash: a red light over the base that spikes on impact.
+    this.hitFlash = new THREE.PointLight(0xff4433, 0, 26);
+    this.hitFlash.position.set(0, 3.2, STATION_Z + 1);
+    this.scene.add(this.hitFlash);
+
+    // Tractor beam: a translucent cone over the base while the beam lasts.
+    this.beamCone = new THREE.Mesh(
+      new THREE.ConeGeometry(4.4, 7, 24, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0x7fe7c4, transparent: true, opacity: 0.12,
+        side: THREE.DoubleSide, depthWrite: false,
+      }),
+    );
+    this.beamCone.position.set(0, 3.9, STATION_Z - 4);
+    this.beamCone.visible = false;
+    this.scene.add(this.beamCone);
 
     this.stars = this.buildStars();
     this.scene.add(this.stars);
@@ -139,10 +168,14 @@ export class MeteorScene {
         v.group.rotation.y += dtMs * 0.0016;
       }
       const isTarget = frame.targetId === m.id;
-      if (isTarget !== v.isTarget || (isTarget && frame.targetTyped !== v.lastTyped)) {
+      // The distance readout ticks down as the meteor closes in; redraw only
+      // when the rounded value (or the typed state) actually changes.
+      const km = Math.round(METEOR_KM_AT_SPAWN * (1 - m.progress) * 10) / 10;
+      if (isTarget !== v.isTarget || (isTarget && frame.targetTyped !== v.lastTyped) || km !== v.lastKm) {
         v.isTarget = isTarget;
         v.lastTyped = isTarget ? frame.targetTyped : 0;
-        this.drawLabel(v, isTarget ? frame.targetTyped : 0);
+        v.lastKm = km;
+        this.drawLabel(v, v.lastTyped, km);
       }
       // Rocks grow as they close in; the label floats just above the grown
       // rock (its own half-height included, so the two never overlap).
@@ -180,11 +213,32 @@ export class MeteorScene {
       mat.opacity = i < frame.shields ? 0.95 : 0.12;
     }
 
+    // Tractor beam cone while the slow effect lasts.
+    this.beamCone.visible = frame.slowMs > 0;
+
+    // Impact shake: the camera trembles briefly after a station hit.
+    if (this.shakeLeftMs > 0) {
+      this.shakeLeftMs = Math.max(0, this.shakeLeftMs - dtMs);
+      const amp = this.reducedMotion ? 0 : 0.16 * (this.shakeLeftMs / HIT_SHAKE_MS);
+      this.camera.position.set(
+        (Math.random() - 0.5) * amp,
+        3.6 + (Math.random() - 0.5) * amp,
+        9,
+      );
+      this.camera.lookAt(0, 2.3, -14);
+    }
+
+    // The hit flash decays back to dark.
+    if (this.hitFlash.intensity > 0) {
+      this.hitFlash.intensity = Math.max(0, this.hitFlash.intensity - dtMs * 0.03);
+    }
+
     if (!this.reducedMotion) {
       this.stars.rotation.y += dtMs * 0.000012;
       this.stationRing.rotation.z += dtMs * 0.001;
     }
 
+    this.stepFireworks(dtMs);
     this.stepEffects(dtMs);
     this.renderer.render(this.scene, this.camera);
   }
@@ -219,27 +273,81 @@ export class MeteorScene {
       ring.position.copy(p);
       ring.lookAt(this.camera.position);
       this.scene.add(ring);
-      this.bursts.push({ points: ring, velocities: new Float32Array(0), ttlMs: 260 });
+      this.bursts.push({ points: ring, velocities: new Float32Array(0), ttlMs: 260, ttl0: 260 });
       return;
     }
-    if (this.bursts.length >= MAX_BURSTS) return;
-    const count = 42;
-    const positions = new Float32Array(count * 3);
-    const velocities = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      positions[i * 3] = p.x; positions[i * 3 + 1] = p.y; positions[i * 3 + 2] = p.z;
-      velocities[i * 3] = (Math.random() - 0.5) * 7;
-      velocities[i * 3 + 1] = Math.random() * 5;
-      velocities[i * 3 + 2] = (Math.random() - 0.5) * 7;
+    this.spawnBurst(p, 0xffb066, 42, 0.16);
+  }
+
+  /** A meteor got through: sparks at the dome, red flash, camera shake. */
+  stationHit(): void {
+    if (this.disposed) return;
+    this.shakeLeftMs = Math.max(this.shakeLeftMs, HIT_SHAKE_MS);
+    this.hitFlash.intensity = 30;
+    if (this.reducedMotion) {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.5, 0.62, 24),
+        new THREE.MeshBasicMaterial({ color: 0xff5533, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
+      );
+      ring.position.set(0, 1.4, STATION_Z);
+      ring.lookAt(this.camera.position);
+      this.scene.add(ring);
+      this.bursts.push({ points: ring, velocities: new Float32Array(0), ttlMs: 260, ttl0: 260 });
+      return;
     }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    const points = new THREE.Points(
-      geometry,
-      new THREE.PointsMaterial({ color: 0xffb066, size: 0.16, transparent: true, opacity: 1 }),
+    this.spawnBurst(new THREE.Vector3(0, 1.4, STATION_Z), 0xff5533, 30, 0.14);
+  }
+
+  /** Ion burst: a cyan shockwave ring sweeps out from the station. */
+  ionBurst(): void {
+    if (this.disposed) return;
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.6, 0.9, 40),
+      new THREE.MeshBasicMaterial({ color: 0x7fe7c4, transparent: true, opacity: 0.9, side: THREE.DoubleSide }),
     );
-    this.scene.add(points);
-    this.bursts.push({ points, velocities, ttlMs: 700 });
+    ring.position.set(0, 1.6, STATION_Z);
+    ring.rotation.x = -Math.PI / 2;
+    this.scene.add(ring);
+    this.bursts.push({ points: ring, velocities: new Float32Array(0), ttlMs: 600, ttl0: 600 });
+    this.hitFlash.intensity = 12;
+  }
+
+  /** All shields down: the dome goes dark under a big slow explosion. */
+  meltdown(): void {
+    if (this.disposed) return;
+    this.shakeLeftMs = Math.max(this.shakeLeftMs, MELTDOWN_SHAKE_MS);
+    this.hitFlash.intensity = 60;
+    if (this.stationDomeMaterial) {
+      this.stationDomeMaterial.emissiveIntensity = 0.05;
+    }
+    if (this.reducedMotion) {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(1.2, 1.5, 32),
+        new THREE.MeshBasicMaterial({ color: 0xff5533, transparent: true, opacity: 0.9, side: THREE.DoubleSide }),
+      );
+      ring.position.set(0, 1.6, STATION_Z);
+      ring.lookAt(this.camera.position);
+      this.scene.add(ring);
+      this.bursts.push({ points: ring, velocities: new Float32Array(0), ttlMs: 800, ttl0: 800 });
+      return;
+    }
+    this.spawnBurst(new THREE.Vector3(0, 1.6, STATION_Z), 0xff7733, 72, 0.24);
+    this.spawnBurst(new THREE.Vector3(0, 2.2, STATION_Z - 1), 0xff4433, 48, 0.18);
+  }
+
+  /** Sector saved: staggered confetti over the station. */
+  celebrate(): void {
+    if (this.disposed) return;
+    const colors = [0xffd54f, 0x7fe7c4, 0x9ad6ff, 0xff8fb0];
+    for (let i = 0; i < 4; i++) {
+      this.fireworks.push({
+        x: (Math.random() - 0.5) * 8,
+        y: 3 + Math.random() * 2.5,
+        z: STATION_Z - 2 - Math.random() * 4,
+        color: colors[i % colors.length],
+        delayMs: i * 170,
+      });
+    }
   }
 
   resize(w: number, h: number): void {
@@ -289,11 +397,13 @@ export class MeteorScene {
       new THREE.MeshStandardMaterial({ color: 0x33455f, roughness: 0.6, metalness: 0.2 }),
     );
     base.position.y = 0.3;
+    const domeMaterial = new THREE.MeshStandardMaterial({
+      color: 0x1d9e75, emissive: 0x1d9e75, emissiveIntensity: 0.55, roughness: 0.35,
+    });
+    this.stationDomeMaterial = domeMaterial;
     const dome = new THREE.Mesh(
       new THREE.SphereGeometry(0.72, 20, 16, 0, Math.PI * 2, 0, Math.PI / 2),
-      new THREE.MeshStandardMaterial({
-        color: 0x1d9e75, emissive: 0x1d9e75, emissiveIntensity: 0.55, roughness: 0.35,
-      }),
+      domeMaterial,
     );
     dome.position.y = 0.6;
     group.add(base, dome);
@@ -304,24 +414,32 @@ export class MeteorScene {
   private addMeteor(m: Meteor): MeteorVisual {
     const group = new THREE.Group();
     group.userData.id = m.id;
+    const golden = m.powerUp !== null;
     const rock = new THREE.Mesh(
       new THREE.IcosahedronGeometry(ROCK_BASE_RADIUS, 0),
       new THREE.MeshStandardMaterial({
-        color: 0x8a5a34, roughness: 0.9, emissive: 0xff7733, emissiveIntensity: 0.25,
+        color: golden ? 0xb0842f : 0x8a5a34,
+        roughness: 0.9,
+        emissive: golden ? 0xef9f27 : 0xff7733,
+        emissiveIntensity: golden ? 0.5 : 0.25,
       }),
     );
     const label = document.createElement('canvas');
     label.width = 288;
-    label.height = 72;
+    label.height = 96;
     const texture = new THREE.CanvasTexture(label);
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
     sprite.scale.set(LABEL_MIN_HEIGHT * LABEL_ASPECT, LABEL_MIN_HEIGHT, 1);
     sprite.position.y = 0.95;
     group.add(rock, sprite);
     this.scene.add(group);
-    const v: MeteorVisual = { group, rock, sprite, texture, label, word: m.word, lastTyped: 0, isTarget: false };
+    const v: MeteorVisual = {
+      group, rock, sprite, texture, label,
+      word: m.word, golden, lastTyped: 0, lastKm: -1, isTarget: false,
+    };
     this.visuals.set(m.id, v);
-    this.drawLabel(v, 0);
+    this.drawLabel(v, 0, METEOR_KM_AT_SPAWN);
+    v.lastKm = METEOR_KM_AT_SPAWN;
     return v;
   }
 
@@ -336,25 +454,63 @@ export class MeteorScene {
     this.visuals.delete(id);
   }
 
-  private drawLabel(v: MeteorVisual, typed: number): void {
+  private drawLabel(v: MeteorVisual, typed: number, km: number): void {
     const ctx = v.label.getContext('2d');
     if (!ctx) return;
     ctx.clearRect(0, 0, v.label.width, v.label.height);
+    const cx = v.label.width / 2;
+
+    // Word line.
     ctx.font = '700 40px ui-monospace, Menlo, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const cx = v.label.width / 2;
-    const cy = v.label.height / 2;
+    const wordY = 34;
     ctx.fillStyle = 'rgba(6, 10, 20, 0.85)';
-    ctx.fillText(v.word, cx + 2, cy + 2);
+    ctx.fillText(v.word, cx + 2, wordY + 2);
     const typedWidth = ctx.measureText(v.word.slice(0, typed)).width;
     const fullWidth = ctx.measureText(v.word).width;
     const startX = cx - fullWidth / 2;
     ctx.fillStyle = '#7fe7c4';
-    ctx.fillText(v.word.slice(0, typed), startX + typedWidth / 2, cy);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(v.word.slice(typed), startX + typedWidth + (fullWidth - typedWidth) / 2, cy);
+    ctx.fillText(v.word.slice(0, typed), startX + typedWidth / 2, wordY);
+    ctx.fillStyle = v.golden ? '#ffd54f' : '#ffffff';
+    ctx.fillText(v.word.slice(typed), startX + typedWidth + (fullWidth - typedWidth) / 2, wordY);
+
+    // Distance line: ticks down as the meteor closes in.
+    ctx.font = '700 24px ui-monospace, Menlo, monospace';
+    ctx.fillStyle = v.golden ? '#e8c36a' : '#9db4d0';
+    ctx.fillText(`${km.toFixed(1)} km`, cx, 74);
     v.texture.needsUpdate = true;
+  }
+
+  private spawnBurst(at: THREE.Vector3, color: number, count: number, size: number): void {
+    if (this.bursts.length >= MAX_BURSTS) return;
+    const positions = new Float32Array(count * 3);
+    const velocities = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      positions[i * 3] = at.x; positions[i * 3 + 1] = at.y; positions[i * 3 + 2] = at.z;
+      velocities[i * 3] = (Math.random() - 0.5) * 7;
+      velocities[i * 3 + 1] = Math.random() * 5;
+      velocities[i * 3 + 2] = (Math.random() - 0.5) * 7;
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const points = new THREE.Points(
+      geometry,
+      new THREE.PointsMaterial({ color, size, transparent: true, opacity: 1 }),
+    );
+    this.scene.add(points);
+    this.bursts.push({ points, velocities, ttlMs: 700, ttl0: 700 });
+  }
+
+  private stepFireworks(dtMs: number): void {
+    for (let i = this.fireworks.length - 1; i >= 0; i--) {
+      const fw = this.fireworks[i];
+      fw.delayMs -= dtMs;
+      if (fw.delayMs <= 0) {
+        this.spawnBurst(new THREE.Vector3(fw.x, fw.y, fw.z), fw.color, 48, 0.16);
+        this.fireworks.splice(i, 1);
+      }
+    }
   }
 
   private stepEffects(dtMs: number): void {
@@ -383,11 +539,11 @@ export class MeteorScene {
           arr[p + 2] += b.velocities[p + 2] * seconds;
         }
         positions.needsUpdate = true;
-        (b.points.material as THREE.PointsMaterial).opacity = Math.max(0, b.ttlMs / 700);
+        (b.points.material as THREE.PointsMaterial).opacity = Math.max(0, b.ttlMs / b.ttl0);
       } else {
         const ring = b.points;
         ring.scale.multiplyScalar(1 + dtMs * 0.004);
-        (ring.material as THREE.MeshBasicMaterial).opacity = Math.max(0, b.ttlMs / 260) * 0.85;
+        (ring.material as THREE.MeshBasicMaterial).opacity = Math.max(0, b.ttlMs / b.ttl0) * 0.85;
       }
       if (b.ttlMs <= 0) {
         this.scene.remove(b.points);

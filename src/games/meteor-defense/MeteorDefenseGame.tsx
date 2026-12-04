@@ -8,7 +8,10 @@ import { useSettings } from '../../a11y/useSettings';
 import { gameWords, spaceWords, shuffle, tierForLessons } from '../shared/word-banks';
 import { GameHud } from '../shared/GameHud';
 import { sfx } from '../../audio/sfx';
-import { MeteorDefenseLogic, MAX_SHIELDS } from './logic';
+import {
+  MeteorDefenseLogic, MAX_SHIELDS, METEOR_KM_AT_SPAWN,
+  type PowerKind,
+} from './logic';
 import { MeteorScene } from './scene';
 
 /** Reduced-motion mode ticks the sim in calm discrete steps (like word rain). */
@@ -17,11 +20,23 @@ const REDUCED_TICK_MS = 200;
 interface MeteorDefenseGameProps {
   /** Overrides the word pool (tests). */
   words?: string[];
+  /** Overrides the harder golden-meteor pool (tests). */
+  powerWords?: string[];
+  /** Overrides power-up tagging (tests). */
+  powerUpFor?: (word: string, spawnIndex: number) => PowerKind | null;
+  /** Survive this many waves to win; default: endless defense. */
+  wavesToWin?: number;
   /** Fixed-interval sim ticking instead of RAF (reduced motion and tests). */
   fixedTickMs?: number;
 }
 
-export function MeteorDefenseGame({ words = undefined, fixedTickMs = undefined }: MeteorDefenseGameProps) {
+export function MeteorDefenseGame({
+  words = undefined,
+  powerWords = undefined,
+  powerUpFor = undefined,
+  wavesToWin = undefined,
+  fixedTickMs = undefined,
+}: MeteorDefenseGameProps) {
   const navigate = useNavigate();
   const { progress, addPoints } = useProgress();
   const { settings } = useSettings();
@@ -43,8 +58,13 @@ export function MeteorDefenseGame({ words = undefined, fixedTickMs = undefined }
         // This game's own slice plus the space-themed pack, shuffled fresh
         // every run so no two defenses deal the same sky.
         words: words ?? shuffle([...gameWords('meteor-defense', tier), ...spaceWords()]),
+        // Golden meteors cost a trickier word: the longer half of the space
+        // pack, shuffled so repairs/bursts/beams don't always ride the same word.
+        powerWords: powerWords ?? shuffle(spaceWords().filter((w) => w.length >= 6)),
         tier,
         fallTimeScale: settings.reducedMotion ? 1.4 : 1,
+        wavesToWin: wavesToWin ?? null,
+        powerUpFor,
       },
       (e) => {
         switch (e.type) {
@@ -59,23 +79,50 @@ export function MeteorDefenseGame({ words = undefined, fixedTickMs = undefined }
             setBanked((b) => b + e.scoreGained);
             setAnnounce(`Blasted ${e.word}${e.combo > 1 ? `, combo ${e.combo}` : ''}. ${e.scoreGained} points.`);
             break;
+          case 'powerup':
+            if (e.scoreGained > 0) {
+              addPoints(e.scoreGained);
+              setBanked((b) => b + e.scoreGained);
+            }
+            if (e.kind === 'repair') {
+              sfx.play('boost');
+              setAnnounce(`Shield restored! ${e.shields} of ${MAX_SHIELDS} shields.`);
+            } else if (e.kind === 'burst') {
+              sfx.play('boom');
+              sceneRef.current?.ionBurst();
+              setAnnounce(`Ion burst! ${e.popped} extra meteors popped. ${e.scoreGained} points.`);
+            } else {
+              sfx.play('boost');
+              setAnnounce('Tractor beam! The meteors slow down.');
+            }
+            break;
+          case 'expired':
+            sfx.play('pop');
+            setAnnounce(`The golden meteor ${e.word} burned out harmlessly.`);
+            break;
           case 'landed':
-            sfx.play('boom');
-            sceneRef.current?.explode(e.at);
+            sfx.play('impact');
+            sceneRef.current?.stationHit();
             setAnnounce(`${e.word} hit the base. ${e.shieldsLeft} of ${MAX_SHIELDS} shields left.`);
             break;
           case 'wave':
             sfx.play('boost');
             setAnnounce(`Wave ${e.wave} incoming!`);
             break;
+          case 'won':
+            sfx.play('celebrate');
+            sceneRef.current?.celebrate();
+            setAnnounce(`Sector saved! ${e.destroyed} meteors blasted, ${e.score} points.`);
+            break;
           case 'over':
-            if (e.score > 0) sfx.play('celebrate');
-            setAnnounce(`Round over. ${e.destroyed} meteors blasted, ${e.score} points.`);
+            sfx.play('meltdown');
+            sceneRef.current?.meltdown();
+            setAnnounce(`All shields down. Round over. ${e.destroyed} meteors blasted, ${e.score} points.`);
             break;
         }
       },
     );
-  }, [progress.completedLessonIds, settings.reducedMotion, addPoints, words]);
+  }, [progress.completedLessonIds, settings.reducedMotion, addPoints, words, powerWords, powerUpFor, wavesToWin]);
 
   // The lazy initializer pattern is idiomatic; makeLogic only touches refs
   // inside event callbacks fired after render, never during initialization.
@@ -119,6 +166,7 @@ export function MeteorDefenseGame({ words = undefined, fixedTickMs = undefined }
       targetId: s.target?.id ?? null,
       targetTyped: s.target?.typed ?? 0,
       shields: s.shields,
+      slowMs: s.slowMs,
     }, dtMs);
   }, [logic]);
 
@@ -141,7 +189,7 @@ export function MeteorDefenseGame({ words = undefined, fixedTickMs = undefined }
   };
 
   const stat = playing
-    ? `Wave ${snapshot.wave} · ${snapshot.shields}/${MAX_SHIELDS} shields · ×${snapshot.combo || 1} · ${Math.round(snapshot.wpm)} wpm`
+    ? `Wave ${snapshot.wave}${snapshot.wavesToWin ? ` of ${snapshot.wavesToWin}` : ''} · ${snapshot.shields}/${MAX_SHIELDS} shields · ×${snapshot.combo || 1} · ${Math.round(snapshot.wpm)} wpm${snapshot.slowMs > 0 ? ' · beam' : ''}`
     : 'Over';
 
   const incoming = [...snapshot.meteors].sort((a, b) => b.progress - a.progress).slice(0, 4);
@@ -161,8 +209,12 @@ export function MeteorDefenseGame({ words = undefined, fixedTickMs = undefined }
             {!glAvailable && (
               <ul className="meteor-fallback" data-testid="meteor-fallback">
                 {incoming.map((m) => (
-                  <li key={m.id} className="meteor-fallback-item">
-                    <span className={m.id === snapshot.target?.id ? 'meteor-word-target' : undefined}>{m.word}</span>
+                  <li key={m.id} className={`meteor-fallback-item${m.powerUp ? ' golden' : ''}`}>
+                    <span className={m.id === snapshot.target?.id ? 'meteor-word-target' : undefined}>
+                      {m.word}
+                      {m.powerUp && <span className="rain-power" aria-hidden="true">✦</span>}
+                    </span>
+                    <span className="meteor-km">{(METEOR_KM_AT_SPAWN * (1 - m.progress)).toFixed(1)} km</span>
                     <span className="meter" aria-hidden="true"><span className="meter-fill" style={{ width: `${Math.min(100, m.progress * 100)}%` }} /></span>
                   </li>
                 ))}
@@ -186,9 +238,14 @@ export function MeteorDefenseGame({ words = undefined, fixedTickMs = undefined }
         </>
       ) : (
         <section className="summary" role="status">
-          <h2 className="done">{snapshot.destroyed > 0 ? 'Base defended!' : 'The base needs you — try again!'}</h2>
+          <h2 className="done">
+            {snapshot.status === 'won'
+              ? 'Sector saved! 🛡'
+              : snapshot.destroyed > 0 ? 'Base defended!' : 'The base needs you — try again!'}
+          </h2>
           <p className="muted">
             {snapshot.destroyed} meteors blasted · {snapshot.missed} landed · best combo ×{snapshot.bestCombo}
+            {snapshot.wavesToWin ? ` · wave ${snapshot.status === 'won' ? snapshot.wavesToWin : snapshot.wave} of ${snapshot.wavesToWin}` : ''}
           </p>
           <p className="done">
             {Math.round(snapshot.wpm)} WPM · {Math.round(snapshot.accuracy * 100)}% accuracy

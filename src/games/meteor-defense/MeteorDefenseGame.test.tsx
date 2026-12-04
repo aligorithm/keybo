@@ -9,12 +9,25 @@ import { sfx } from '../../audio/sfx';
 
 const TICK = 100; // fixed-tick mode: one sim step per 100ms, like the tests
 
-function renderGame(words: string[] = ['cat', 'dog', 'fox']) {
+function renderGame(
+  words: string[] = ['cat', 'dog', 'fox'],
+  opts: {
+    wavesToWin?: number;
+    powerUpFor?: (word: string, spawnIndex: number) => 'repair' | 'burst' | 'slow' | null;
+    powerWords?: string[];
+  } = {},
+) {
   return render(
     <MemoryRouter>
       <SettingsProvider>
         <ProgressProvider>
-          <MeteorDefenseGame words={words} fixedTickMs={TICK} />
+          <MeteorDefenseGame
+            words={words}
+            fixedTickMs={TICK}
+            wavesToWin={opts.wavesToWin}
+            powerUpFor={opts.powerUpFor}
+            powerWords={opts.powerWords}
+          />
         </ProgressProvider>
       </SettingsProvider>
     </MemoryRouter>,
@@ -93,5 +106,69 @@ describe('MeteorDefenseGame', () => {
     act(() => { vi.advanceTimersByTime(400); });
     typeWord('cat');
     expect(screen.getByText(/Blasted cat/i)).toBeInTheDocument();
+  });
+
+  it('golden meteors show a power icon and every meteor shows its distance', () => {
+    renderGame(['cat'], { powerUpFor: () => 'repair', powerWords: ['nebula'] });
+    act(() => { vi.advanceTimersByTime(400); }); // first spawn (golden)
+    const fallback = screen.getByTestId('meteor-fallback');
+    const item = fallback.querySelector('.meteor-fallback-item.golden');
+    expect(item?.textContent).toContain('nebula');
+    expect(item?.textContent).toContain('✦');
+    expect(item?.textContent).toMatch(/km/i); // distance readout
+  });
+
+  it('a station hit plays the impact sound and a golden arrival costs nothing', () => {
+    const play = vi.spyOn(sfx, 'play').mockImplementation(() => {});
+    try {
+      renderGame(['cat'], { powerUpFor: () => 'repair', powerWords: ['nebula'] });
+      act(() => { vi.advanceTimersByTime(60_000); }); // golden meteors get through
+      // Every arrival was a power-up: harmless, no impact alarm, still playing.
+      expect(screen.getByText(/Wave \d+/i)).toBeInTheDocument();
+      expect(play).not.toHaveBeenCalledWith('impact');
+      expect(screen.getByText(/burned out harmlessly/i)).toBeInTheDocument();
+    } finally {
+      play.mockRestore();
+    }
+  });
+
+  it('a real impact plays the alarm; three impacts melt the base down', () => {
+    const play = vi.spyOn(sfx, 'play').mockImplementation(() => {});
+    try {
+      renderGame(['cat', 'dog'], { powerUpFor: () => null });
+      act(() => { vi.advanceTimersByTime(60_000); }); // three meteors land
+      expect(play).toHaveBeenCalledWith('impact');
+      expect(play).toHaveBeenCalledWith('meltdown');
+      expect(screen.getByRole('heading', { level: 2, name: /base needs you/i })).toBeInTheDocument();
+    } finally {
+      play.mockRestore();
+    }
+  });
+
+  it('winning the defense celebrates the saved sector', () => {
+    const play = vi.spyOn(sfx, 'play').mockImplementation(() => {});
+    try {
+      renderGame(['cat'], { wavesToWin: 1, powerUpFor: () => null });
+      const { spawnMs } = { spawnMs: 3500 }; // wave-1 pacing
+      for (let i = 0; i < 5; i++) {
+        act(() => { vi.advanceTimersByTime(spawnMs); });
+        typeWord('cat');
+      }
+      act(() => { vi.advanceTimersByTime(200); }); // wave-clear check
+      expect(screen.getByRole('heading', { level: 2, name: /Sector saved/i })).toBeInTheDocument();
+      expect(play).toHaveBeenCalledWith('celebrate');
+    } finally {
+      play.mockRestore();
+    }
+  });
+
+  it('announces power-ups: shield repair and the tractor beam', () => {
+    // Pin the golden pool so the power word is known (it normally upgrades).
+    renderGame(['cat'], { powerUpFor: (w) => (w === 'cat' ? 'slow' : null), powerWords: ['cat'] });
+    act(() => { vi.advanceTimersByTime(400); });
+    typeWord('cat');
+    expect(screen.getByText(/Tractor beam/i)).toBeInTheDocument();
+    // The HUD beam badge and the live region both mention the beam.
+    expect(screen.getAllByText(/beam/i).length).toBeGreaterThanOrEqual(2);
   });
 });

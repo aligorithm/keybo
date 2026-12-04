@@ -70,6 +70,11 @@ export interface MeteorPos {
   progress: number;
 }
 
+/** Distance model: a meteor spawns this many km out and reaches the station
+ *  at 0. Presentation layers (3D labels, DOM fallback) share this so the
+ *  readout matches everywhere. */
+export const METEOR_KM_AT_SPAWN = 12;
+
 export type MeteorDefenseEvent =
   | { type: 'key'; correct: boolean; at: MeteorPos | null }
   | { type: 'destroyed'; id: number; word: string; at: MeteorPos; scoreGained: number; combo: number }

@@ -10,11 +10,16 @@ function typeText(text: string) {
   for (const ch of text) act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: ch })));
 }
 
-function renderGame(rivalWpm: number) {
+function renderGame(
+  rivalWpm: number,
+  opts: { passage?: string; level?: number } = {},
+) {
   return render(
     <MemoryRouter>
       <SettingsProvider>
-        <ProgressProvider><SpeedRaceGame rivalWpm={rivalWpm} /></ProgressProvider>
+        <ProgressProvider>
+          <SpeedRaceGame rivalWpm={rivalWpm} passage={opts.passage ?? RACE_PASSAGE} level={opts.level ?? 1} />
+        </ProgressProvider>
       </SettingsProvider>
     </MemoryRouter>,
   );
@@ -66,5 +71,34 @@ describe('SpeedRaceGame', () => {
     const fills = fallback.querySelectorAll('.race-fill');
     expect(fills).toHaveLength(2);
     expect(fills[0] instanceof HTMLElement && fills[0].style.width).toBe('0%'); // you: nothing typed yet
+  });
+
+  it('creeps forward on its own even without typing (base speed)', () => {
+    vi.useFakeTimers();
+    renderGame(0.1); // glacial rival: the race stays open for ages
+    const label = () => screen.getByTestId('race-stage').getAttribute('aria-label') ?? '';
+    expect(label()).toMatch(/You are 0 percent/);
+    act(() => { vi.advanceTimersByTime(10_000); });
+    // Level-1 crawl: 6 WPM = 0.5 chars/s → 5 chars of 43 ≈ 11% after 10s.
+    expect(label()).toMatch(/You are (1[0-2]) percent/);
+    expect(label()).toMatch(/rival is 0 percent/); // a 1 WPM rival has barely moved
+  });
+
+  it('shows the level in the HUD and unlocks the next level on a win', () => {
+    renderGame(20, { level: 2 });
+    expect(screen.getByText(/Lv 2/)).toBeInTheDocument();
+    typeText(RACE_PASSAGE);
+    expect(screen.getByText(/You win/i)).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('keybo:progress') ?? '{}').levels?.['speed-race']).toBe(3);
+    // A beaten ladder rung offers the next one.
+    expect(screen.getByRole('link', { name: /next level/i })).toHaveAttribute('href', '/game/speed-race?level=3');
+  });
+
+  it('no next-level link after beating the top level', () => {
+    renderGame(20, { level: 10 });
+    typeText(RACE_PASSAGE);
+    expect(screen.getByText(/You win/i)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /next level/i })).not.toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('keybo:progress') ?? '{}').levels?.['speed-race']).toBe(10);
   });
 });

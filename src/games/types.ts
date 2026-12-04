@@ -11,4 +11,6 @@ export interface GameMeta {
   accent: string;
   /** Lesson id whose completion unlocks this game; null = always unlocked. */
   unlocksAfterLesson: Lesson['id'] | null;
+  /** Leveled games climb a 10-rung ladder (win-to-unlock, ?level=N routes). */
+  leveled?: boolean;
 }

@@ -40,4 +40,16 @@ describe('GamesScreen', () => {
     // speed race, balloon pop, and meteor defense remain locked
     expect(screen.getAllByText(/Locked/i).length).toBe(3);
   });
+
+  it('offers level picks for unlocked leveled games, up to the highest unlocked', () => {
+    renderWith(JSON.stringify({
+      onboarded: true, completedLessonIds: ['home'], keyStats: {}, baseline: null, points: 0,
+      levels: { 'word-rain': 3 },
+    }));
+    expect(screen.getByRole('link', { name: /word rain level 1/i })).toHaveAttribute('href', '/game/word-rain?level=1');
+    expect(screen.getByRole('link', { name: /word rain level 3/i })).toHaveAttribute('href', '/game/word-rain?level=3');
+    expect(screen.queryByRole('link', { name: /word rain level 4/i })).not.toBeInTheDocument();
+    // Finger drills is not leveled: no level dots.
+    expect(screen.queryByRole('link', { name: /finger drills level/i })).not.toBeInTheDocument();
+  });
 });

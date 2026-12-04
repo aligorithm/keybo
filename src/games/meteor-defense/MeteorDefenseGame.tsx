@@ -18,6 +18,8 @@ import { MeteorScene } from './scene';
 const REDUCED_TICK_MS = 200;
 
 interface MeteorDefenseGameProps {
+  /** Ladder rung (route-supplied); unused until levels land for this game. */
+  level?: number;
   /** Overrides the word pool (tests). */
   words?: string[];
   /** Overrides the harder golden-meteor pool (tests). */

@@ -35,4 +35,17 @@ describe('App routing', () => {
     render(<App />);
     expect(screen.getByText('Games')).toBeInTheDocument();
   });
+
+  it('clamps a requested ?level= to the highest unlocked level', async () => {
+    localStorage.setItem(
+      'keybo:progress',
+      JSON.stringify({
+        onboarded: true, completedLessonIds: ['home', 'top'], keyStats: {}, baseline: null,
+        points: 0, levels: { 'speed-race': 2 },
+      }),
+    );
+    window.history.replaceState({}, '', '/game/speed-race?level=9');
+    render(<App />);
+    expect(await screen.findByText(/Lv 2/)).toBeInTheDocument();
+  });
 });

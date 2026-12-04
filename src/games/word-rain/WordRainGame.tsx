@@ -23,6 +23,8 @@ const TICK_MS = 100;
 const REDUCED_TICK_MS = 300;
 
 interface WordRainGameProps {
+  /** Ladder rung (route-supplied); unused until levels land for this game. */
+  level?: number;
   /** Overrides the word pool (tests). */
   words?: string[];
   /** Overrides the harder power-up pool (tests). */

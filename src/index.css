@@ -159,6 +159,17 @@ h1 { font-weight: 600; }
 .meter-fill { display: block; height: 100%; background: var(--error); }
 .summary-actions { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
 
+/* Game level picker (games hub) */
+.level-row { display: flex; align-items: center; gap: 6px; margin: 8px 0 2px; flex-wrap: wrap; }
+.level-dot {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; border-radius: 50%;
+  background: var(--cloud); color: var(--ink); font-size: 13px; font-weight: 700;
+  text-decoration: none;
+}
+.level-dot:hover { background: var(--brand); color: var(--white); }
+.level-count { font-size: 13px; margin-left: 4px; }
+
 /* Balloon pop */
 .balloon-stage {
   position: relative; height: 380px; border-radius: var(--radius-card);

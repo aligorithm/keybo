@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import {
   emptyProgress, loadProgress, saveProgress,
   markOnboarded, completeLesson, recordKeyStats, setBaseline, setLessonStars,
+  completeLevel, MAX_GAME_LEVEL,
 } from './progress';
 
 describe('progress storage', () => {
@@ -11,7 +12,7 @@ describe('progress storage', () => {
   it('emptyProgress has the default shape', () => {
     expect(emptyProgress()).toEqual({
       onboarded: false, completedLessonIds: [], keyStats: {}, baseline: null, points: 0,
-      lessonStars: {},
+      lessonStars: {}, levels: {},
     });
   });
 
@@ -83,6 +84,35 @@ describe('progress storage', () => {
   it('rejects star payloads with out-of-range values', () => {
     localStorage.setItem('keybo:progress', JSON.stringify({ lessonStars: { timed: 5 } }));
     expect(loadProgress()).toEqual(emptyProgress());
+  });
+
+  it('falls back to empty when levels has the wrong shape', () => {
+    localStorage.setItem('keybo:progress', JSON.stringify({ levels: 'nope' }));
+    expect(loadProgress()).toEqual(emptyProgress());
+    localStorage.setItem('keybo:progress', JSON.stringify({ levels: { 'word-rain': 99 } }));
+    expect(loadProgress()).toEqual(emptyProgress());
+  });
+});
+
+describe('completeLevel', () => {
+  it('unlocks the next level, idempotently, capped at the max', () => {
+    let p = emptyProgress();
+    expect(p.levels).toEqual({}); // absent = level 1
+    p = completeLevel(p, 'speed-race', 1);
+    expect(p.levels['speed-race']).toBe(2);
+    p = completeLevel(p, 'speed-race', 1); // replaying an old level: no change
+    expect(p.levels['speed-race']).toBe(2);
+    p = completeLevel(p, 'speed-race', MAX_GAME_LEVEL - 1);
+    expect(p.levels['speed-race']).toBe(MAX_GAME_LEVEL);
+    p = completeLevel(p, 'speed-race', MAX_GAME_LEVEL); // beating the top level stays put
+    expect(p.levels['speed-race']).toBe(MAX_GAME_LEVEL);
+  });
+
+  it('tracks games independently', () => {
+    let p = emptyProgress();
+    p = completeLevel(p, 'word-rain', 2);
+    p = completeLevel(p, 'balloon-pop', 1);
+    expect(p.levels).toEqual({ 'word-rain': 3, 'balloon-pop': 2 });
   });
 });
 

@@ -17,6 +17,8 @@ const SPAWN_MS = 2000;
 const REDUCED_TICK_MS = 200;
 
 interface BalloonPopGameProps {
+  /** Ladder rung (route-supplied); unused until levels land for this game. */
+  level?: number;
   /** Overrides the word pool (tests). */
   words?: string[];
   /** Fixed-interval sim ticking instead of RAF (reduced motion and tests). */

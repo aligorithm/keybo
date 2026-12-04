@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import type { KeyStatsMap } from '../engine/stats';
 import {
   loadProgress, saveProgress, markOnboarded, completeLesson, recordKeyStats, setBaseline,
-  addPoints as addPointsFn, setLessonStars as setLessonStarsFn,
+  addPoints as addPointsFn, setLessonStars as setLessonStarsFn, completeLevel as completeLevelFn,
   type Progress,
 } from '../storage/progress';
 
@@ -15,6 +15,7 @@ interface ProgressContextValue {
   saveBaseline: (baseline: { wpm: number; accuracy: number }) => void;
   addPoints: (n: number) => void;
   saveLessonStars: (id: string, stars: number) => void;
+  completeLevel: (gameId: string, level: number) => void;
 }
 
 const ProgressContext = createContext<ProgressContextValue | null>(null);
@@ -34,6 +35,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     saveBaseline: (baseline) => setProgress((p) => setBaseline(p, baseline)),
     addPoints: (n) => setProgress((p) => addPointsFn(p, n)),
     saveLessonStars: (id, stars) => setProgress((p) => setLessonStarsFn(p, id, stars)),
+    completeLevel: (gameId, level) => setProgress((p) => completeLevelFn(p, gameId, level)),
   };
 
   return <ProgressContext.Provider value={value}>{children}</ProgressContext.Provider>;

@@ -3,10 +3,10 @@ import type { GameMeta } from './types';
 
 export const GAME_META: GameMeta[] = [
   { id: 'finger-drills', name: 'Finger drills', theme: 'tutorial', accent: 'var(--brand)', unlocksAfterLesson: null },
-  { id: 'word-rain', name: 'Word rain', theme: 'playful', accent: 'var(--streak)', unlocksAfterLesson: 'home' },
-  { id: 'speed-race', name: 'Speed race', theme: 'racing', accent: 'var(--robot)', unlocksAfterLesson: 'top' },
-  { id: 'balloon-pop', name: 'Balloon pop', theme: 'playful', accent: 'var(--brand)', unlocksAfterLesson: 'capitals' },
-  { id: 'meteor-defense', name: 'Meteor defense', theme: 'space', accent: 'var(--space)', unlocksAfterLesson: 'full-alphabet' },
+  { id: 'word-rain', name: 'Word rain', theme: 'playful', accent: 'var(--streak)', unlocksAfterLesson: 'home', leveled: true },
+  { id: 'speed-race', name: 'Speed race', theme: 'racing', accent: 'var(--robot)', unlocksAfterLesson: 'top', leveled: true },
+  { id: 'balloon-pop', name: 'Balloon pop', theme: 'playful', accent: 'var(--brand)', unlocksAfterLesson: 'capitals', leveled: true },
+  { id: 'meteor-defense', name: 'Meteor defense', theme: 'space', accent: 'var(--space)', unlocksAfterLesson: 'full-alphabet', leveled: true },
 ];
 
 export function getGameMeta(id: string): GameMeta | undefined {

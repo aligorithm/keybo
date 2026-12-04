@@ -10,14 +10,19 @@ export interface Progress {
   points: number;
   /** Best star rating (0-3) achieved per timed lesson id. */
   lessonStars: Record<string, number>;
+  /** Highest unlocked level (1-based) per leveled game id; absent = level 1. */
+  levels: Record<string, number>;
 }
+
+/** Levels per leveled game. */
+export const MAX_GAME_LEVEL = 10;
 
 const STORAGE_KEY = 'keybo:progress';
 
 export function emptyProgress(): Progress {
   return {
     onboarded: false, completedLessonIds: [], keyStats: {}, baseline: null, points: 0,
-    lessonStars: {},
+    lessonStars: {}, levels: {},
   };
 }
 
@@ -40,7 +45,10 @@ function isProgressLike(v: unknown): v is Progress {
   const starsOk = p.lessonStars === undefined
     || (typeof p.lessonStars === 'object' && p.lessonStars !== null
       && Object.values(p.lessonStars).every((v) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 3));
-  return onboardedOk && lessonsOk && statsOk && baselineOk && pointsOk && starsOk;
+  const levelsOk = p.levels === undefined
+    || (typeof p.levels === 'object' && p.levels !== null
+      && Object.values(p.levels).every((v) => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= MAX_GAME_LEVEL));
+  return onboardedOk && lessonsOk && statsOk && baselineOk && pointsOk && starsOk && levelsOk;
 }
 
 export function loadProgress(): Progress {
@@ -95,4 +103,15 @@ export function setLessonStars(p: Progress, id: string, stars: number): Progress
   const prev = p.lessonStars[id] ?? 0;
   if (!Number.isInteger(stars) || stars <= prev) return p;
   return { ...p, lessonStars: { ...p.lessonStars, [id]: stars } };
+}
+
+/** Unlock the next level of a leveled game after a win. Idempotent:
+ *  replaying a cleared level never re-unlocks or regresses progress. */
+export function completeLevel(p: Progress, gameId: string, level: number): Progress {
+  if (!Number.isInteger(level) || level < 1) return p;
+  const current = p.levels[gameId] ?? 1;
+  if (level < current) return p;
+  const next = Math.min(MAX_GAME_LEVEL, level + 1);
+  if (next === current) return p;
+  return { ...p, levels: { ...p.levels, [gameId]: next } };
 }

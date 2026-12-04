@@ -1,7 +1,7 @@
 // src/app/App.tsx
 import type { ComponentType } from 'react';
 import { Suspense, lazy } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { ProgressProvider, useProgress } from './progress-context';
 import { SettingsProvider } from '../a11y/settings-context';
 import { OnboardingScreen } from './OnboardingScreen';
@@ -25,7 +25,7 @@ const BalloonPopGame = lazy(
 );
 
 // Registry ids map to components here; a missing entry means a broken route.
-const GAME_COMPONENTS: Record<string, ComponentType> = {
+const GAME_COMPONENTS: Record<string, ComponentType<{ level?: number }>> = {
   'finger-drills': FingerDrillsGame,
   'word-rain': WordRainGame,
   'speed-race': SpeedRaceGame,
@@ -46,18 +46,26 @@ function LessonRoute() {
 }
 
 // Same key-remount pattern as LessonRoute; additionally guards on unlock
-// status so a locked or unknown id bounces back to the games hub.
+// status so a locked or unknown id bounces back to the games hub. Leveled
+// games read ?level=N, clamped to the highest unlocked rung, and the key
+// includes the level so switching rungs remounts the game fresh.
 function GameRoute() {
   const { id = '' } = useParams();
+  const [params] = useSearchParams();
   const { progress } = useProgress();
   const meta = getGameMeta(id);
   const Component = meta ? GAME_COMPONENTS[id] : undefined;
   if (!meta || !Component || !isGameUnlocked(id, progress.completedLessonIds)) {
     return <Navigate to="/games" replace />;
   }
+  const requested = Number(params.get('level'));
+  const unlocked = progress.levels[id] ?? 1;
+  const level = meta.leveled
+    ? Math.min(unlocked, Number.isInteger(requested) && requested >= 1 ? requested : unlocked)
+    : undefined;
   return (
     <Suspense fallback={<main className="practice"><p className="muted">Loading…</p></main>}>
-      <Component key={id} />
+      <Component key={`${id}:${level ?? ''}`} level={level} />
     </Suspense>
   );
 }

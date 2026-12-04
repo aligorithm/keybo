@@ -173,6 +173,17 @@ describe('power-ups', () => {
     expect(events.filter((e) => e.type === 'powerup').length).toBe(8);
   });
 
+  it('a power-up word that lands expires harmlessly — no miss, round continues', () => {
+    const { logic, events } = makeLogic(['cat'], { powerUpFor: () => 'burst' });
+    logic.tick(FAST.spawnMs); // first (golden) spawn
+    for (let i = 0; i < 15; i++) logic.tick(250); // it lands, and more spawn/land
+    const s = logic.getSnapshot();
+    expect(s.misses).toBe(0);
+    expect(s.status).toBe('playing');
+    expect(events.some((e) => e.type === 'expired' && e.word === 'cat')).toBe(true);
+    expect(events.some((e) => e.type === 'landed')).toBe(false);
+  });
+
   it('power-up drops draw from the harder power-words pool; normal drops do not', () => {
     const { logic } = makeLogic(['cat', 'dog'], {
       powerWords: ['jungle', 'volcano'],

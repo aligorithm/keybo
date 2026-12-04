@@ -122,4 +122,13 @@ describe('WordRainGame', () => {
     expect(golden?.textContent).toContain('jungle');
     expect(screen.queryByText('cat')).not.toBeInTheDocument();
   });
+
+  it('a golden word that lands drifts away without costing a miss', () => {
+    renderGame(['cat'], () => 'freeze', ['cat']);
+    act(() => { vi.advanceTimersByTime(FALL_MS + 5000); }); // spawns land, unpenalized
+    expect(screen.getByText(/0 cleared · 0\/3 missed/i)).toBeInTheDocument();
+    expect(screen.getByText(/drifted away/i)).toBeInTheDocument(); // live region
+    // The round is still running — no summary card.
+    expect(screen.queryByRole('heading', { name: /Round over/i })).not.toBeInTheDocument();
+  });
 });

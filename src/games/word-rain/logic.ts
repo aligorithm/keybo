@@ -59,6 +59,7 @@ export type WordRainEvent =
   | { type: 'key'; correct: boolean }
   | { type: 'cleared'; id: number; word: string; scoreGained: number }
   | { type: 'landed'; word: string; missesLeft: number }
+  | { type: 'expired'; word: string }
   | { type: 'powerup'; kind: 'freeze' | 'burst'; popped: number }
   | { type: 'over'; score: number; cleared: number; misses: number };
 
@@ -168,14 +169,19 @@ export class WordRainLogic {
     // 1. Move drops that existed at the start of this tick.
     for (const d of this.drops) d.progress += dtMs / fallMs;
 
-    // 2. Landings: count the miss, drop the word, break the lock if it hit.
+    // 2. Landings: normal words count as misses. Golden power-up words just
+    //    drift away — a bonus you failed to grab should never punish you.
     const landed = this.drops.filter((d) => d.progress >= 1);
     if (landed.length > 0) {
       this.drops = this.drops.filter((d) => d.progress < 1);
       for (const d of landed) {
-        this.misses += 1;
         if (this.target?.id === d.id) this.target = null;
-        this.onEvent({ type: 'landed', word: d.word, missesLeft: MAX_MISSES - this.misses });
+        if (d.powerUp) {
+          this.onEvent({ type: 'expired', word: d.word });
+        } else {
+          this.misses += 1;
+          this.onEvent({ type: 'landed', word: d.word, missesLeft: MAX_MISSES - this.misses });
+        }
       }
     }
 

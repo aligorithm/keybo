@@ -86,6 +86,10 @@ export function WordRainGame({ words = undefined, powerWords = undefined, fixedT
             sfx.play('error');
             setAnnounce(`${e.word} landed. ${e.missesLeft} misses left.`);
             break;
+          case 'expired':
+            sfx.play('pop');
+            setAnnounce(`The golden word ${e.word} drifted away.`);
+            break;
           case 'over':
             if (e.score > 0) sfx.play('celebrate');
             setAnnounce(`Round over. ${e.cleared} words caught, ${e.score} points.`);

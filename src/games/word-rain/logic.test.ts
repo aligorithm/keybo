@@ -10,6 +10,7 @@ function makeLogic(
     powerUpFor?: (word: string, spawnIndex: number) => 'freeze' | 'burst' | null;
     powerWords?: string[];
     concurrencyFor?: (cleared: number) => number;
+    goalWords?: number;
     fallMs?: number;
     spawnMs?: number;
   } = {},
@@ -25,6 +26,7 @@ function makeLogic(
       concurrencyFor: opts.concurrencyFor,
       powerUpFor: opts.powerUpFor,
       powerWords: opts.powerWords,
+      goalWords: opts.goalWords,
     },
     (e) => events.push(e),
   );
@@ -207,6 +209,33 @@ describe('power-ups', () => {
     logic.tick(FAST.spawnMs);
     logic.tick(FAST.spawnMs);
     expect(logic.getSnapshot().drops.map((d) => d.word)).toEqual(['jungle', 'volcano', 'jungle']);
+  });
+});
+
+describe('level goal', () => {
+  it('catching the goal number of words wins the round', () => {
+    const { logic, events } = makeLogic(['cat'], { goalWords: 2 });
+    logic.tick(FAST.spawnMs); // spawn
+    typeWord(logic, 'cat');
+    logic.tick(FAST.spawnMs); // next spawn
+    typeWord(logic, 'cat');
+    const s = logic.getSnapshot();
+    expect(s.status).toBe('won');
+    expect(s.cleared).toBe(2);
+    expect(events.some((e) => e.type === 'won' && e.cleared === 2)).toBe(true);
+    // The round is settled: ticks and keys are inert.
+    logic.tick(10_000);
+    typeWord(logic, 'cat');
+    expect(logic.getSnapshot().status).toBe('won');
+    expect(logic.getSnapshot().cleared).toBe(2);
+  });
+
+  it('without a goal the round ends only on misses (status over)', () => {
+    const { logic } = makeLogic(['cat']);
+    logic.tick(FAST.spawnMs);
+    typeWord(logic, 'cat');
+    for (let i = 0; i < 300; i++) logic.tick(FAST.spawnMs);
+    expect(logic.getSnapshot().status).toBe('over');
   });
 });
 

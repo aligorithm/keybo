@@ -1,34 +1,39 @@
 // src/games/word-rain/WordRainGame.tsx
 // Word rain v2: several words fall at once — type the first letter of one to
 // lock on and finish it. Golden words carry power-ups (freeze the rain, or
-// burst every word on screen). Points bank per cleared word, so exiting
-// mid-round never forfeits them. Simulation lives in logic.ts (pure, fully
-// tested); this component only renders snapshots and wires events.
+// burst every word on screen); a golden word that lands just drifts away.
+// Points bank per cleared word, so exiting mid-round never forfeits them.
+// Levels set the catch goal, pacing and word tier. Simulation lives in
+// logic.ts (pure, fully tested); this component only renders snapshots and
+// wires events.
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useKeystrokeCapture } from '../../react/useKeystrokeCapture';
 import { useProgress } from '../../app/progress-context';
 import { useSettings } from '../../a11y/useSettings';
-import { roundPool, gameWords, shuffle, tierForLessons, type WordTier } from '../shared/word-banks';
+import { roundPool, gameWords, shuffle, type WordTier } from '../shared/word-banks';
 import { GameHud } from '../shared/GameHud';
 import { sfx } from '../../audio/sfx';
 import {
   WordRainLogic, MAX_MISSES, COLUMNS, type WordRainEvent, type Drop,
 } from './logic';
+import { rainLevel, MAX_LEVEL } from './levels';
 
-export const FALL_MS = 9000; // base fall time; ramps down as words are cleared
-const SPAWN_MS = 2200;
+/** Base fall time for a level-1 round (kept for tests; the ladder owns pacing). */
+export const FALL_MS = rainLevel(1).fallMs;
 const TICK_MS = 100;
 /** Reduced motion ticks the fall in discrete steps — same math, fewer jumps. */
 const REDUCED_TICK_MS = 300;
 
 interface WordRainGameProps {
-  /** Ladder rung (route-supplied); unused until levels land for this game. */
+  /** Ladder rung 1..10; defaults to the highest unlocked level. */
   level?: number;
   /** Overrides the word pool (tests). */
   words?: string[];
   /** Overrides the harder power-up pool (tests). */
   powerWords?: string[];
+  /** Overrides the level's catch goal (tests). */
+  goalWords?: number;
   /** Fixed-interval ticking instead of the adaptive one (tests). */
   fixedTickMs?: number;
   /** Overrides power-up tagging (tests). */
@@ -40,10 +45,12 @@ export function columnX(column: number): number {
   return 10 + (column / (COLUMNS - 1)) * 80;
 }
 
-export function WordRainGame({ words = undefined, powerWords = undefined, fixedTickMs = undefined, powerUpFor = undefined }: WordRainGameProps) {
+export function WordRainGame({ level = undefined, words = undefined, powerWords = undefined, goalWords = undefined, fixedTickMs = undefined, powerUpFor = undefined }: WordRainGameProps) {
   const navigate = useNavigate();
-  const { progress, addPoints } = useProgress();
+  const { progress, addPoints, completeLevel } = useProgress();
   const { settings } = useSettings();
+  const lvl = level ?? progress.levels['word-rain'] ?? 1;
+  const tuning = rainLevel(lvl);
 
   const [announce, setAnnounce] = useState('');
   const [banked, setBanked] = useState(0);
@@ -51,18 +58,18 @@ export function WordRainGame({ words = undefined, powerWords = undefined, fixedT
   // The sim and its event wiring. Events drive sfx, point banking (per word,
   // so quitting never forfeits earned words) and the screen-reader feed.
   const makeLogic = useCallback(() => {
-    const tier = tierForLessons(progress.completedLessonIds);
     // Power-ups cost a trickier word: they draw from this game's slice of
-    // the tier above (tier 3 players get tier 3's longest — the bank has no
-    // higher tier). Both pools are shuffled fresh every round.
-    const powerTier: WordTier = tier < 3 ? ((tier + 1) as WordTier) : 3;
+    // the tier above the level's band (tier 3 tops out with its own
+    // longest). Both pools are shuffled fresh every round.
+    const powerTier: WordTier = tuning.tier < 3 ? ((tuning.tier + 1) as WordTier) : 3;
     return new WordRainLogic(
       {
-        words: words ?? roundPool('word-rain', tier),
+        words: words ?? roundPool('word-rain', tuning.tier),
         powerWords: powerWords ?? shuffle(gameWords('word-rain', powerTier)).sort((a, b) => b.length - a.length),
-        fallMs: FALL_MS,
-        spawnMs: SPAWN_MS,
+        fallMs: tuning.fallMs,
+        spawnMs: tuning.spawnMs,
         powerUpFor,
+        goalWords: goalWords ?? tuning.goalWords,
       },
       (e: WordRainEvent) => {
         switch (e.type) {
@@ -96,10 +103,15 @@ export function WordRainGame({ words = undefined, powerWords = undefined, fixedT
             if (e.score > 0) sfx.play('celebrate');
             setAnnounce(`Round over. ${e.cleared} words caught, ${e.score} points.`);
             break;
+          case 'won':
+            sfx.play('celebrate');
+            completeLevel('word-rain', lvl);
+            setAnnounce(`Level ${lvl} cleared! ${e.cleared} words caught, ${e.score} points.`);
+            break;
         }
       },
     );
-  }, [progress.completedLessonIds, addPoints, words, powerWords, powerUpFor]);
+  }, [addPoints, completeLevel, words, powerWords, goalWords, powerUpFor, tuning.tier, tuning.fallMs, tuning.spawnMs, tuning.goalWords, lvl]);
 
   const [logic, setLogic] = useState(makeLogic);
   const snapshot = useSyncExternalStore(logic.subscribe, logic.getSnapshot);
@@ -122,7 +134,7 @@ export function WordRainGame({ words = undefined, powerWords = undefined, fixedT
   };
 
   const stat = playing
-    ? `${snapshot.cleared} cleared · ${snapshot.misses}/${MAX_MISSES} missed${snapshot.frozenMs > 0 ? ' · frozen' : ''}`
+    ? `Lv ${lvl} · ${snapshot.cleared}${snapshot.goalWords ? `/${snapshot.goalWords}` : ''} cleared · ${snapshot.misses}/${MAX_MISSES} missed${snapshot.frozenMs > 0 ? ' · frozen' : ''}`
     : 'Over';
 
   const target = snapshot.target;
@@ -147,16 +159,23 @@ export function WordRainGame({ words = undefined, powerWords = undefined, fixedT
         </>
       ) : (
         <section className="summary" role="status">
-          <h2 className="done">Round over — nice try!</h2>
+          <h2 className="done">
+            {snapshot.status === 'won' ? `Level ${lvl} cleared! 🌧` : 'Round over — nice try!'}
+          </h2>
           <p className="muted">
-            {snapshot.cleared} words caught · {snapshot.misses} landed
+            {snapshot.cleared}{snapshot.goalWords ? ` of ${snapshot.goalWords}` : ''} words caught · {snapshot.misses} landed
           </p>
           <p className="done">
             {Math.round(snapshot.wpm)} WPM · {Math.round(snapshot.accuracy * 100)}% accuracy
           </p>
           <p className="done">{banked} points</p>
           <div className="summary-actions">
-            <button className="btn" onClick={playAgain}>Play again</button>
+            {snapshot.status === 'won' && lvl < MAX_LEVEL && (
+              <Link className="btn" to={`/game/word-rain?level=${lvl + 1}`}>Next level</Link>
+            )}
+            <button className={snapshot.status === 'won' ? 'btn-link' : 'btn'} onClick={playAgain}>
+              {snapshot.status === 'won' ? 'Replay this level' : 'Play again'}
+            </button>
             <button className="btn-link" onClick={() => { void navigate('/games'); }}>Back to games</button>
           </div>
         </section>

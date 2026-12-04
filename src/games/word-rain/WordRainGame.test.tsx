@@ -15,11 +15,12 @@ function renderGame(
   words: string[],
   powerUpFor?: (word: string, spawnIndex: number) => 'freeze' | 'burst' | null,
   powerWords?: string[],
+  level?: number,
 ) {
   return render(
     <MemoryRouter>
       <SettingsProvider>
-        <ProgressProvider><WordRainGame words={words} powerUpFor={powerUpFor} powerWords={powerWords} /></ProgressProvider>
+        <ProgressProvider><WordRainGame words={words} powerUpFor={powerUpFor} powerWords={powerWords} level={level} /></ProgressProvider>
       </SettingsProvider>
     </MemoryRouter>,
   );
@@ -45,7 +46,7 @@ describe('WordRainGame', () => {
     act(() => { vi.advanceTimersByTime(100); }); // first drop spawns
     expect(screen.getByText('cat')).toBeInTheDocument();
     typeWord('cat');
-    expect(screen.getByText(/1 cleared/i)).toBeInTheDocument();
+    expect(screen.getByText(/1\/6 cleared/i)).toBeInTheDocument();
     expect(hudPointsText()).toContain('10');
     // Banked per word: the round is still running.
     expect(JSON.parse(localStorage.getItem('keybo:progress') ?? '{}').points).toBe(10);
@@ -104,7 +105,7 @@ describe('WordRainGame', () => {
     expect(JSON.parse(localStorage.getItem('keybo:progress') ?? '{}').points).toBe(0);
 
     act(() => screen.getByRole('button', { name: /play again/i }).click());
-    expect(screen.getByText(/0 cleared/i)).toBeInTheDocument();
+    expect(screen.getByText(/0\/6 cleared/i)).toBeInTheDocument();
     expect(document.querySelector('.rain-area')).not.toBeNull();
   });
 
@@ -126,9 +127,22 @@ describe('WordRainGame', () => {
   it('a golden word that lands drifts away without costing a miss', () => {
     renderGame(['cat'], () => 'freeze', ['cat']);
     act(() => { vi.advanceTimersByTime(FALL_MS + 5000); }); // spawns land, unpenalized
-    expect(screen.getByText(/0 cleared · 0\/3 missed/i)).toBeInTheDocument();
+    expect(screen.getByText(/0\/6 cleared · 0\/3 missed/i)).toBeInTheDocument();
     expect(screen.getByText(/drifted away/i)).toBeInTheDocument(); // live region
     // The round is still running — no summary card.
     expect(screen.queryByRole('heading', { name: /Round over/i })).not.toBeInTheDocument();
+  });
+
+  it('catching the level goal wins the round and unlocks the next level', () => {
+    // No power-ups here: a golden long word would land as a miss risk.
+    renderGame(['cat'], () => null, undefined, 1); // level 1 goal: 6 words
+    expect(screen.getByText(/Lv 1/)).toBeInTheDocument();
+    for (let i = 0; i < 6; i++) {
+      act(() => { vi.advanceTimersByTime(2400); }); // level-1 spawn cadence ≈ 2.19s
+      typeWord('cat');
+    }
+    expect(screen.getByRole('heading', { level: 2, name: /Level 1 cleared/i })).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('keybo:progress') ?? '{}').levels?.['word-rain']).toBe(2);
+    expect(screen.getByRole('link', { name: /next level/i })).toHaveAttribute('href', '/game/word-rain?level=2');
   });
 });

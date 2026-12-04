@@ -14,6 +14,8 @@ export interface WordRainConfig {
   spawnMs: number;
   /** Hard cap on drops on screen at once; default 4. */
   maxConcurrent?: number;
+  /** Words to catch for a win; default: play until three misses. */
+  goalWords?: number;
   /** How many drops may share the sky at a given cleared count. */
   concurrencyFor?: (cleared: number) => number;
   /** Picks a free column for a spawn; default: uniform random. */
@@ -42,7 +44,7 @@ export interface TargetState {
 }
 
 export interface WordRainSnapshot {
-  status: 'playing' | 'over';
+  status: 'playing' | 'won' | 'over';
   score: number;
   cleared: number;
   misses: number;
@@ -50,6 +52,8 @@ export interface WordRainSnapshot {
   drops: readonly Drop[];
   /** Remaining freeze time in ms (0 = not frozen). */
   frozenMs: number;
+  /** Words to catch for a win (null = play until three misses). */
+  goalWords: number | null;
   wpm: number;
   accuracy: number;
   elapsedMs: number;
@@ -61,6 +65,7 @@ export type WordRainEvent =
   | { type: 'landed'; word: string; missesLeft: number }
   | { type: 'expired'; word: string }
   | { type: 'powerup'; kind: 'freeze' | 'burst'; popped: number }
+  | { type: 'won'; score: number; cleared: number; misses: number }
   | { type: 'over'; score: number; cleared: number; misses: number };
 
 export const MAX_MISSES = 3;
@@ -101,8 +106,9 @@ export class WordRainLogic {
   private readonly columnFor: (free: number[]) => number;
   private readonly powerUpFor: (word: string, spawnIndex: number) => 'freeze' | 'burst' | null;
   private readonly powerWords: string[];
+  private readonly goalWords: number | null;
 
-  private status: 'playing' | 'over' = 'playing';
+  private status: 'playing' | 'won' | 'over' = 'playing';
   private score = 0;
   private cleared = 0;
   private misses = 0;
@@ -133,6 +139,7 @@ export class WordRainLogic {
     this.columnFor = config.columnFor ?? ((free) => free[Math.floor(Math.random() * free.length)]);
     this.powerUpFor = config.powerUpFor ?? defaultPowerUpFor;
     this.powerWords = config.powerWords ?? [];
+    this.goalWords = config.goalWords ?? null;
     this.onEvent = onEvent;
     this.cachedSnapshot = this.buildSnapshot();
   }
@@ -292,6 +299,11 @@ export class WordRainLogic {
     // announcement isn't overwritten by the per-word message.
     this.onEvent({ type: 'cleared', id: t.id, word: t.word, scoreGained: gained });
     if (kind) this.onEvent({ type: 'powerup', kind, popped });
+    // The level goal: catch enough words before three land and it's a win.
+    if (this.goalWords !== null && this.cleared >= this.goalWords) {
+      this.status = 'won';
+      this.onEvent({ type: 'won', score: this.score, cleared: this.cleared, misses: this.misses });
+    }
   }
 
   private notify(): void {
@@ -309,6 +321,7 @@ export class WordRainLogic {
       target: this.target ? Object.freeze({ ...this.target }) : null,
       drops: this.drops.map((d) => Object.freeze({ ...d })),
       frozenMs: this.frozenMs,
+      goalWords: this.goalWords,
       wpm: minutes > 0 ? this.correctChars / 5 / minutes : 0,
       accuracy: this.totalAttempts > 0 ? this.correctChars / this.totalAttempts : 1,
       elapsedMs: this.elapsedMs,
